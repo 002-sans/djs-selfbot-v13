@@ -17,7 +17,7 @@ const FALLBACK_WS_PROPERTIES = {
   browser_user_agent: UserAgent,
   browser_version: '37.6.0',
   os_sdk_version: '19045',
-  client_build_number: 539_951,
+  client_build_number: 698_700,
   native_build_number: 81_687,
   client_event_source: null,
   client_app_state: 'focused',
@@ -129,7 +129,8 @@ async function fetchLatest(releaseChannel = 'stable') {
 function applyCached(properties, releaseChannel = properties.release_channel ?? 'stable') {
   const latest = cachedProperties ?? FALLBACK_WS_PROPERTIES;
 
-  properties.client_build_number = latest.client_build_number ?? FALLBACK_WS_PROPERTIES.client_build_number;
+  // Build number volontairement fixe : jamais remplacé par la valeur récupérée en ligne
+  properties.client_build_number = FALLBACK_WS_PROPERTIES.client_build_number;
   properties.client_version = latest.client_version ?? FALLBACK_WS_PROPERTIES.client_version;
   properties.native_build_number = latest.native_build_number ?? FALLBACK_WS_PROPERTIES.native_build_number;
 

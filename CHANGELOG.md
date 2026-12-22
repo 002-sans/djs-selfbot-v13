@@ -6,6 +6,7 @@
 
 ### Fixed
 
+- **ClientProperties** — `client_build_number` fixé à 698700 ; il n’est plus remplacé par la valeur récupérée en ligne.
 - **Components** — un composant de type inconnu dans un conteneur, une section ou une rangée ne fait plus planter la réception du message (`INVALID_TYPE`) : il est ignoré avec un log `debug`.
 - **ContainerComponent / FileComponent** — `toJSON()` conserve la couleur (`accent_color`) et le fichier (`file`).
 - **Events** — 18 événements (`messageAck`, `sessionsReplace`, `guildSoundboardSound*`, …) avaient un gestionnaire jamais enregistré ; ils sont maintenant émis. `guildMemberSpeaking` est émis correctement.
