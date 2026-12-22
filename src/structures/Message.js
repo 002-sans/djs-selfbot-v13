@@ -169,7 +169,7 @@ class Message extends Base {
        * An array of components in the message
        * @type {TopLevelComponent[]}
        */
-      this.components = data.components.map(c => BaseMessageComponent.create(c, this.client));
+      this.components = data.components.map(c => BaseMessageComponent.create(c, this.client)).filter(Boolean);
     } else {
       this.components = this.components?.slice() ?? [];
     }
@@ -1127,10 +1127,8 @@ class Message extends Base {
         custom_id: button.customId,
       },
     };
-    this.client.api.interactions.post({
-      data,
-    });
-    return Util.createPromiseInteraction(this.client, nonce, 5_000, true, this);
+    const result = Util.createPromiseInteraction(this.client, nonce, 5_000, true, this);
+    return Util.awaitInteraction(this.client.api.interactions.post({ data }), result);
   }
 
   /**
@@ -1141,23 +1139,24 @@ class Message extends Base {
    */
   selectMenu(menu, values = []) {
     let selectMenu = menu;
-    if (/[0-4]/.test(menu)) {
+    if (/^[0-4]$/.test(menu)) {
       selectMenu = this.components[menu]?.components[0];
     } else if (typeof menu == 'string') {
-      selectMenu = this.components
-        .flatMap(row => row.components)
-        .find(
-          b =>
-            ['STRING_SELECT', 'USER_SELECT', 'ROLE_SELECT', 'MENTIONABLE_SELECT', 'CHANNEL_SELECT'].includes(b.type) &&
-            b.customId == menu &&
-            !b.disabled,
-        );
+      selectMenu = this.resolveComponent(menu);
+    }
+    if (
+      !['STRING_SELECT', 'USER_SELECT', 'ROLE_SELECT', 'MENTIONABLE_SELECT', 'CHANNEL_SELECT'].includes(
+        selectMenu?.type,
+      ) ||
+      selectMenu.disabled
+    ) {
+      throw new Error('SELECT_MENU_NOT_FOUND');
     }
     if (values.length < selectMenu.minValues) {
       throw new RangeError(`[SELECT_MENU_MIN_VALUES] The minimum number of values is ${selectMenu.minValues}`);
     }
-    if (values.length > selectMenu?.maxValues) {
-      throw new RangeError(`[SELECT_MENU_MAX_VALUES] The maximum number of values is ${selectMenu.maxValues}`);
+    if (values.length > (selectMenu.maxValues ?? 1)) {
+      throw new RangeError(`[SELECT_MENU_MAX_VALUES] The maximum number of values is ${selectMenu.maxValues ?? 1}`);
     }
     values = values.map(value => {
       switch (selectMenu.type) {
@@ -1198,10 +1197,8 @@ class Message extends Base {
       },
       nonce,
     };
-    this.client.api.interactions.post({
-      data,
-    });
-    return Util.createPromiseInteraction(this.client, nonce, 5_000, true, this);
+    const result = Util.createPromiseInteraction(this.client, nonce, 5_000, true, this);
+    return Util.awaitInteraction(this.client.api.interactions.post({ data }), result);
   }
 
   /**

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 10.9.35
+
+### Fixed
+
+- **Components** — un composant de type inconnu dans un conteneur, une section ou une rangée ne fait plus planter la réception du message (`INVALID_TYPE`) : il est ignoré avec un log `debug`.
+- **ContainerComponent / FileComponent** — `toJSON()` conserve la couleur (`accent_color`) et le fichier (`file`).
+- **Events** — 18 événements (`messageAck`, `sessionsReplace`, `guildSoundboardSound*`, …) avaient un gestionnaire jamais enregistré ; ils sont maintenant émis. `guildMemberSpeaking` est émis correctement.
+- **Message#selectMenu** — un customId contenant un chiffre de 0 à 4 n'est plus pris pour un index ; les menus dans un conteneur sont trouvés ; erreur `SELECT_MENU_NOT_FOUND` explicite.
+- **clickButton / selectMenu / sendSlash / Modal#reply** — un échec HTTP rejette la promesse au lieu de provoquer un `unhandledRejection`.
+- **Modal** — un composant inconnu ne fait plus planter `toJSON()` ; `reply()` refuse d'envoyer un formulaire incomplet (`hasUnsupportedComponents`).
+- **MessagePayload** — `Permissions is not defined` quand `allowedMentions.parse` contient `everyone`.
+- **ApplicationCommandManager** — `isJSONEncodable is not a function` à la création ou l'édition de commandes.
+- **ClientUserSettingManager** — `addRestrictedGuild` / `removeRestrictedGuild` lisaient une propriété inexistante.
+- **Interaction#isSelectMenu**, **InteractionCollector**, **redeemNitro** (code seul) et messages d'erreur manquants.
+
 ### Added
 
 - **Proxy** — nouvelle option `new Client({ proxy })` (URL `http(s)://` ou `socks(4|5)://`, auth `user:pass@` supportée) qui route **à la fois la gateway WebSocket et le REST** via le proxy. `src/util/ProxySupport.js` construit l'agent `ws` (https-proxy-agent / socks-proxy-agent) et le dispatcher undici (ProxyAgent pour http/https, Agent + connecteur socks pour socks). Prioritaire sur `ws.agent` / `http.agent`. Deps : `https-proxy-agent`, `socks-proxy-agent`.

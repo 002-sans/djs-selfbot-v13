@@ -753,7 +753,7 @@ class VoiceConnection extends EventEmitter {
     }
 
     if (guild && user && !speaking.equals(old)) {
-      const member = guild.members.cache.get(user);
+      const member = guild.members.cache.get(user_id);
       if (member) {
         /**
          * Emitted once a guild member changes speaking state.

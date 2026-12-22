@@ -350,10 +350,8 @@ class ClientUserSettingManager extends BaseManager {
    * @returns {Promise}
    */
   addRestrictedGuild(guildId) {
-    const temp = Object.assign(
-      [],
-      this.disableDMfromServer.map((v, k) => k),
-    );
+    guildId = this.client.guilds.resolveId(guildId);
+    const temp = [...(this.disableDMfromGuilds?.keys() ?? [])];
     if (temp.includes(guildId)) throw new Error('Guild is already restricted');
     temp.push(guildId);
     return this.edit({ restricted_guilds: temp });
@@ -365,8 +363,10 @@ class ClientUserSettingManager extends BaseManager {
    * @returns {Promise}
    */
   removeRestrictedGuild(guildId) {
-    if (!this.disableDMfromServer.delete(guildId)) throw new Error('Guild is already restricted');
-    return this.edit({ restricted_guilds: this.disableDMfromServer.map((v, k) => k) });
+    guildId = this.client.guilds.resolveId(guildId);
+    const temp = [...(this.disableDMfromGuilds?.keys() ?? [])];
+    if (!temp.includes(guildId)) throw new Error('Guild is not restricted');
+    return this.edit({ restricted_guilds: temp.filter(id => id !== guildId) });
   }
 }
 

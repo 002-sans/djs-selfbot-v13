@@ -13,7 +13,6 @@ const { clearGuild, fetchBuffer } = require('./util');
  */
 async function create(guild, options = {}) {
   const normalizedOptions = {
-    backupID: null,
     maxMessagesPerChannel: 10,
     doNotBackup: ['bans', 'emojis'],
     backupMembers: false,

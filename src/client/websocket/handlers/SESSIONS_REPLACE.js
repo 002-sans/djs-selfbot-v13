@@ -8,7 +8,8 @@ const { Events } = require('../../../util/Constants');
  */
 module.exports = (client, { d: data }) => {
   // Update session cache
-  if (client.sessions) {
+  // Gateway sessions usually have no id_hash: only replace the cache when they can be keyed by it
+  if (client.sessions && data.length && data.every(session => session.id_hash)) {
     client.sessions.cache.clear();
     for (const session of data) {
       client.sessions._add(session, true, { id: session.id_hash });

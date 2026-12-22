@@ -947,6 +947,7 @@ class Util extends null {
       };
       const timeout = setTimeout(() => {
         if (dataFromInteractionSuccess || dataFromNormalEvent) {
+          client.decrementMaxListeners();
           resolve(dataFromNormalEvent || dataFromInteractionSuccess);
           return;
         }
@@ -961,6 +962,18 @@ class Util extends null {
       client.on(Events.INTERACTION_MODAL_CREATE, handler);
       if (isHandlerDeferUpdate) client.on(Events.UNHANDLED_PACKET, handler);
     });
+  }
+
+  /**
+   * Waits for both the interaction result and its HTTP request, so a failed request rejects the returned promise.
+   * @param {Promise<*>} request The HTTP request that sends the interaction
+   * @param {Promise<*>} result The promise from {@link Util.createPromiseInteraction}
+   * @returns {Promise<*>}
+   * @private
+   */
+  static async awaitInteraction(request, result) {
+    const [value] = await Promise.all([result, request]);
+    return value;
   }
 
   static clearNullOrUndefinedObject(object) {

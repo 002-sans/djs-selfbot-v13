@@ -3112,6 +3112,7 @@ export class Modal {
   public components: MessageActionRow<ModalActionRowComponent>[];
   public customId: string | null;
   public title: string | null;
+  public hasUnsupportedComponents: boolean;
   public readonly isMessage: false;
   public readonly guildId: Snowflake | null;
   public channelId: Snowflake;
@@ -6430,6 +6431,25 @@ export interface ClientEvents extends BaseClientEvents {
   messagePollVoteRemove: [pollAnswer: PollAnswer, userId: Snowflake];
   guildJoinRequestCreate: [joinRequest: GuildJoinRequest];
   guildJoinRequestDelete: [joinRequest: GuildJoinRequest];
+  authSessionChange: [data: any];
+  contentInventoryInboxStale: [data: any];
+  conversationSummaryUpdate: [data: any];
+  embeddedActivityUpdate: [data: any];
+  friendSuggestionCreate: [data: any];
+  friendSuggestionDelete: [data: any];
+  guildApplicationCommandIndexUpdate: [data: any];
+  guildSoundboardSoundsUpdate: [data: any];
+  guildSoundboardSoundCreate: [data: any];
+  guildSoundboardSoundDelete: [data: any];
+  guildSoundboardSoundUpdate: [data: any];
+  messageAck: [data: any];
+  notificationCenterItemCreate: [data: any];
+  passiveUpdateV2: [data: any];
+  recentMentionDelete: [data: any];
+  sessionsReplace: [data: any[]];
+  soundboardSounds: [data: any];
+  userConnectionsUpdate: [data: any];
+  guildMemberSpeaking: [member: GuildMember, speaking: Readonly<Speaking>];
 }
 
 export interface ClientFetchInviteOptions {

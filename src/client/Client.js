@@ -764,7 +764,8 @@ class Client extends BaseClient {
     if (typeof nitro !== 'string') throw new Error('INVALID_NITRO');
     const nitroCode =
       nitro.match(/(discord.gift|discord.com|discordapp.com\/gifts)\/(\w{16,25})/) ||
-      nitro.match(/(discord\.gift\/|discord\.com\/gifts\/|discordapp\.com\/gifts\/)(\w+)/);
+      nitro.match(/(discord\.gift\/|discord\.com\/gifts\/|discordapp\.com\/gifts\/)(\w+)/) ||
+      nitro.trim().match(/^()(\w{16,25})$/);
     if (!nitroCode) return false;
     const code = nitroCode[2];
     channel = this.channels.resolveId(channel);
