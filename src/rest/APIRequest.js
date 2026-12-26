@@ -3,8 +3,8 @@
 const Buffer = require('node:buffer').Buffer;
 const { setTimeout } = require('node:timers');
 const { FormData, buildConnector, Client, ProxyAgent } = require('undici');
-const { getBrowserProfile } = require('../util/BrowserProfiles');
 const { ciphers } = require('../util/Constants');
+const { getBrowserHeaders } = require('../util/DeviceProfiles');
 const Util = require('../util/Util');
 const ProxySupport = require('../util/ProxySupport');
 
@@ -69,7 +69,8 @@ class APIRequest {
       'accept-language': 'en-US',
       priority: 'u=1, i',
       referer: 'https://discord.com/channels/@me',
-      'sec-ch-ua': '"Not)A;Brand";v="8", "Chromium";v="138"',
+      // Set by getBrowserHeaders
+      'sec-ch-ua': undefined,
       'sec-ch-ua-mobile': '?0',
       'sec-ch-ua-platform': '"Windows"',
       'sec-fetch-dest': 'empty',
@@ -82,7 +83,7 @@ class APIRequest {
       )}`,
       origin: 'https://discord.com',
       'x-debug-options': 'bugReporterEnabled',
-      ...getBrowserProfile(this.client.options.browser)?.headers,
+      ...getBrowserHeaders(this.fullUserAgent),
       ...this.client.options.http.headers,
       'User-Agent': this.fullUserAgent,
     };

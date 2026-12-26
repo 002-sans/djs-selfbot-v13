@@ -138,7 +138,7 @@ class WebSocketManager extends EventEmitter {
    * @private
    */
   async connect() {
-    // Ne fetch pas les propriétés ici : uniquement via `Options.fetchClientProperties()` ou `getLastProperties: true` au login.
+    // Ne fetch pas les propriétés ici : uniquement via `getBuildNumber()`, ou `secure` / `buildRestart` au login.
     ClientProperties.applyToClientOptions(this.client.options);
 
     let gatewayURL = 'wss://gateway.discord.gg';

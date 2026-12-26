@@ -935,7 +935,7 @@ export class Client<Ready extends boolean = boolean> extends BaseClient {
   public fetchGuildWidget(guild: GuildResolvable): Promise<Widget>;
   public refreshAttachmentURL(...urls: string[]): Promise<{ original: string; refreshed: string }[]>;
   public sleep(timeout: number): Promise<void>;
-  public login(token?: string, browser?: BrowserName): Promise<string>;
+  public login(token?: string, device?: DeviceName): Promise<string>;
   /** @deprecated This method will not be updated until I find the most convenient way to implement MFA. */
   public passLogin(email: string, password: string): Promise<string | null>;
   public QRLogin(): Promise<void>;
@@ -1129,7 +1129,7 @@ export class ClientUser extends User {
   public setNameStyle(fontName: FontName | number, effectName: EffectName | number, color1: number | string, color2?: number | string | null): Promise<this>;
   public searchTab(options?: UserMessageSearchTabOptions): Promise<{ messages: any[][]; total_results: number }>;
   public fetchProfile(userId: Snowflake, options?: FetchUserProfileOptions): Promise<UserProfile>;
-  public spoofDevice(device?: 'desktop' | 'android' | 'iphone' | 'mobile' | 'web' | 'ps5' | 'xbox' | 'vr'): this;
+  public spoofDevice(device?: DeviceName): this;
 }
 
 export class Options extends null {
@@ -1146,7 +1146,8 @@ export interface ClientPropertiesModule {
   FALLBACK_WS_PROPERTIES: Record<string, unknown>;
   applyToClientOptions(options: ClientOptions): void;
   awaitLatest(releaseChannel?: string): Promise<Record<string, unknown> | null>;
-  ensureFetched(releaseChannel?: string): Promise<void>;
+  ensureFetched(releaseChannel?: string): Promise<Record<string, unknown> | null>;
+  getLocalBuild(type: BuildType, channel?: string): BuildData | null;
   createRuntimeProperties(overrides?: Record<string, unknown>): Record<string, unknown>;
 }
 
@@ -6502,28 +6503,57 @@ export interface ClientOptions {
   TOTPKey?: string;
   questVoiceChannelId?: Snowflake | null;
   /**
-   * Fetch latest Discord desktop properties on `login()` (network). Default `false`; use `Options.fetchClientProperties()` otherwise.
+   * Fetch the latest build properties on `login()` and save them in a local file. Default `false`.
    */
+  secure?: boolean;
+  /** Reconnect with the new build, keeping the cache, as soon as Discord releases one. Default `false`. */
+  buildRestart?: boolean;
+  /** @deprecated Use {@link ClientOptions.secure} instead. */
   getLastProperties?: boolean;
   debugMessageEdit?: boolean;
-  device?: 'desktop' | 'android' | 'iphone' | 'mobile' | 'web' | 'ps5' | 'xbox' | 'vr';
-  /** Browser to appear as, same as the second parameter of {@link Client.login}. Takes priority over `device`. */
-  browser?: BrowserName | null;
+  /** Browser or application to appear as, same as the second parameter of {@link Client.login}. Default `desktop`. */
+  device?: DeviceName;
+  /** @deprecated Use {@link ClientOptions.device} instead. */
+  browser?: DeviceName | null;
 }
 
-export type BrowserKey =
+export type DeviceKey =
   | 'chrome'
-  | 'brave'
+  | 'web'
   | 'firefox'
   | 'safari'
-  | 'edge'
   | 'opera'
   | 'desktop'
   | 'application'
-  | 'app';
+  | 'app'
+  | 'android'
+  | 'mobile'
+  | 'ios'
+  | 'iphone'
+  | 'ps5'
+  | 'xbox'
+  | 'vr';
 
 /** Case-insensitive at runtime. */
-export type BrowserName = BrowserKey | Capitalize<BrowserKey>;
+export type DeviceName = DeviceKey | Capitalize<DeviceKey>;
+
+export type BuildType = 'web' | 'desktop';
+
+export interface BuildData {
+  type: BuildType;
+  release_channel: string;
+  build_number: number;
+  build_hash: string | null;
+  browser_version?: string | null;
+  version?: string | null;
+  electron_version?: string | null;
+  chrome_version?: string | null;
+  native_build_number?: number | null;
+  updated_at: string;
+}
+
+/** Fetches the latest build number and saves it in the local file (`.djs-selfbot-v13.json`). */
+export function getBuildNumber(type: BuildType): Promise<number>;
 
 export type ClientPresenceStatus = 'online' | 'idle' | 'dnd';
 

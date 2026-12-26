@@ -3,3 +3,6 @@
     - name: Welcome
       id: welcome
       path: ../../README.md
+    - name: Client options
+      id: client-options
+      path: ../client-options.md

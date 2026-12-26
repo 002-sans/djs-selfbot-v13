@@ -117,10 +117,13 @@ const Intents = require('./Intents');
  * @property {number} [waitGuildTimeout=15_000] Time in milliseconds that Clients with the GUILDS intent should wait for
  * missing guilds to be received before starting the bot. If not specified, the default is 15 seconds.
  * @property {SweeperOptions} [sweepers={}] Options for cache sweeping
- * @property {boolean} [getLastProperties=false] If true, `login()` fetches latest client properties via the network
- * before connecting. Otherwise only {@link Options.fetchClientProperties} (manual call) fills the cache; defaults apply.
- * @property {BrowserName} [browser=null] Browser to appear as, same as the second parameter of {@link Client#login}.
- * Takes priority over `device`
+ * @property {DeviceName} [device='desktop'] Browser or application to appear as, for both the REST requests and the
+ * WebSocket. Same as the second parameter of {@link Client#login}
+ * @property {boolean} [secure=false] Fetch the latest build properties (build number, version...) on `login()`, and save
+ * them in a local file. If it fails, the last known ones are used
+ * @property {boolean} [buildRestart=false] Check for a new Discord build every 5 minutes and reconnect with it as soon as
+ * one is available, keeping the cache. Also fetches the latest build on `login()`.
+ * <warn>Active voice connections and streams may be interrupted</warn>
  * @property {WebsocketOptions} [ws] Options for the WebSocket
  * @property {HTTPOptions} [http] HTTP options
  */
@@ -180,8 +183,8 @@ const Intents = require('./Intents');
  */
 class Options extends null {
   /**
-   * Fetches the latest Discord client properties (build, version, manifest) and updates the in-memory cache.
-   * Does not run on login unless you also set {@link ClientOptions#getLastProperties} or call this yourself.
+   * Fetches the latest Discord desktop properties and saves them in the local file.
+   * Does not run on login unless {@link ClientOptions#secure} is set.
    * @param {string} [releaseChannel='stable'] `stable`, `ptb`, `canary`, etc.
    * @returns {Promise<?Object>}
    * @example
@@ -199,8 +202,8 @@ class Options extends null {
   static createDefault() {
     return {
       device: 'desktop',
-      browser: null,
-      getLastProperties: false,
+      secure: false,
+      buildRestart: false,
       DMChannelVoiceStatusSync: 0,
       captchaRetryLimit: 3,
       captchaSolver: () => {
@@ -244,7 +247,7 @@ class Options extends null {
           browser: 'Discord Client',
           release_channel: 'stable',
           client_version: ClientProperties.FALLBACK_WS_PROPERTIES.client_version,
-          os_version: '10',
+          os_version: ClientProperties.FALLBACK_WS_PROPERTIES.os_version,
           os_arch: 'x64',
           app_arch: 'x64',
           system_locale: 'en-US',

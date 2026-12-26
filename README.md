@@ -41,7 +41,11 @@ Comparé au module original [`djs-selfbot-v13`](https://github.com/002-sans/djs-
 | `client.backups` | Instance de `BackupManager` |
 | `client.developers` | Instance de `DeveloperManager` |
 | `client.startStream(options)` | Rejoint un salon vocal, lance un Go Live WebRTC et lit une vidéo |
-| `client.login()` | Met à jour automatiquement les propriétés client (build number, User-Agent) avant la connexion |
+| `client.login(token, device?)` | Connexion. `device` remplace l'option du même nom |
+| `new Client({ device })` | Navigateur ou application à imiter (HTTP et WebSocket) |
+| `new Client({ secure })` | Récupère le dernier build Discord à la connexion (remplace `getLastProperties`) |
+| `new Client({ buildRestart })` | Se reconnecte dès qu'un nouveau build est disponible, en gardant le cache |
+| `Discord.getBuildNumber(type)` | Récupère le build number (`web` ou `desktop`) et met à jour le fichier local |
 
 #### `client.startStream(options)` — `StartStreamOptions`
 
@@ -74,11 +78,12 @@ Comparé au module original [`djs-selfbot-v13`](https://github.com/002-sans/djs-
 
 | Propriété / Méthode | Description |
 |---------------------|-------------|
-| `Options.fetchClientProperties()` | Récupère les dernières propriétés Discord (build number, version, etc.) |
+| `Options.fetchClientProperties()` | Récupère les dernières propriétés desktop et les enregistre dans le fichier local |
 | `Options.createDefault().questVoiceChannelId` | Salon vocal par défaut pour les quêtes stream/activité |
-| `ClientProperties.fetchLatest(channel?)` | Scrape Discord web + manifest desktop pour le build actuel |
-| `ClientProperties.awaitLatest(channel?)` | Retourne les propriétés en cache ou les récupère |
-| `ClientProperties.ensureFetched(channel?)` | Lance la récupération en arrière-plan au démarrage |
+| `ClientProperties.fetchLatest(channel?)` | Récupère les dernières propriétés desktop, rejette en cas d'échec |
+| `ClientProperties.awaitLatest(channel?)` | Comme `fetchLatest`, mais renvoie `null` en cas d'échec |
+| `ClientProperties.ensureFetched(channel?)` | Alias de `awaitLatest` |
+| `ClientProperties.getLocalBuild(type, channel?)` | Dernier build connu (`web` ou `desktop`), sans requête |
 | `ClientProperties.createRuntimeProperties(base)` | Génère les propriétés WS avec UUIDs + build info |
 | `ClientProperties.applyCached(properties)` | Applique le build number, version, native build, User-Agent |
 | `ClientProperties.applyToClientOptions(options)` | Met à jour `ws.properties` et `http.headers` au login |
@@ -449,15 +454,25 @@ client.on('ready', async () => {
 client.login('token');
 ```
 
-### Choisir le navigateur
+### Options du client
 
 ```js
-client.login('token', 'firefox');
+const Discord = require('djs-selfbot-v13');
+
+const client = new Discord.Client({
+  device: 'chrome', // chrome (web), firefox, safari, opera, desktop, android, ios, ps5, xbox, vr
+  secure: true, // Récupère le dernier build Discord à la connexion
+  buildRestart: true, // Se reconnecte, cache conservé, à chaque nouveau build
+});
+
+client.login('token');
+// ou client.login('token', 'firefox');
+
+await Discord.getBuildNumber('desktop'); // ou 'web'
 ```
 
-Valeurs : `chrome`, `brave`, `firefox`, `safari`, `edge`, `opera`, `desktop` (alias `application`, `app`).
-Le User-Agent du navigateur est utilisé à la fois pour les requêtes HTTP et pour la WebSocket.
-Un nom inconnu rejette la promesse. Sans second argument, le comportement par défaut est conservé.
+Guide complet : [docs/client-options.md](https://github.com/yuniko-dsc/djs-selfbot-v13/blob/main/docs/client-options.md).
+Démonstration : `node scripts/client-options.js`.
 
 
 ## Get Token ?

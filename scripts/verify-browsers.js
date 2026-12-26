@@ -1,7 +1,8 @@
 'use strict';
 
-/* client.login(token, browser) checks against a local gateway (no external network): node scripts/verify-browsers.js */
+/* `device` option and client.login(token, device) checks against a local gateway (no external network): node scripts/verify-browsers.js */
 const assert = require('node:assert');
+const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const zlib = require('node:zlib');
 const { Response } = require('undici');
@@ -9,7 +10,9 @@ const { WebSocketServer } = require('ws');
 const root = process.argv[2] ?? join(__dirname, '..');
 const { Client } = require(join(root, 'src', 'index.js'));
 const VoiceWebSocket = require(join(root, 'src/client/voice/networking/VoiceWebSocket.js'));
-const { createBrandList } = require(join(root, 'src/util/BrowserProfiles.js'));
+const { createBrandList } = require(join(root, 'src/util/DeviceProfiles.js'));
+// Bundled properties only: the local file is ignored
+require(join(root, 'src/util/BuildProperties.js')).config.file = join(tmpdir(), `djs-missing-${process.pid}.json`);
 const { UserAgent } = require(join(root, 'src/util/Constants.js'));
 
 const TIMEOUT = 10_000;
@@ -69,14 +72,12 @@ function assertSameUserAgent({ handshake, identify, rest, superProperties }) {
   for (const [key, value] of Object.entries(superProperties)) {
     assert.deepStrictEqual(identify.properties[key], value, key);
   }
-  assert.ok(!('browser' in identify), 'browser option leaked in IDENTIFY');
+  assert.ok(!('device' in identify), 'device option leaked in IDENTIFY');
   return ua;
 }
 
 const EXPECTED = {
   chrome: ['Chrome', 'Windows', / Chrome\/[\d.]+ Safari\/537\.36$/, 'Google Chrome'],
-  brave: ['Chrome', 'Windows', / Chrome\/[\d.]+ Safari\/537\.36$/, 'Brave'],
-  edge: ['Chrome', 'Windows', / Edg\/[\d.]+$/, 'Microsoft Edge'],
   opera: ['Opera', 'Windows', / OPR\/[\d.]+$/, 'Opera'],
   firefox: ['Firefox', 'Windows', / Firefox\/[\d.]+$/, null],
   safari: ['Safari', 'Mac OS X', / Version\/[\d.]+ Safari\/605\.1\.15$/, null],
@@ -92,15 +93,14 @@ const tests = {
       '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
     );
   },
-  // Brave and Chrome share the same User-Agent format, so `sec-ch-ua` is part of the identity
-  'every browser has its own identity': async () => {
+  'every browser has its own User-Agent': async () => {
     const results = await Promise.all(Object.keys(EXPECTED).map(name => login(name)));
-    assert.strictEqual(new Set(results.map(r => `${assertSameUserAgent(r)}|${r.rest['sec-ch-ua']}`)).size, results.length);
+    assert.strictEqual(new Set(results.map(assertSameUserAgent)).size, results.length);
   },
-  'no browser keeps the default desktop properties': async () => {
+  'no device is the desktop application': async () => {
     const result = await login();
     assert.strictEqual(assertSameUserAgent(result), UserAgent);
-    assert.strictEqual(result.superProperties.os, 'Linux');
+    assert.strictEqual(result.superProperties.os, 'Windows');
     assert.strictEqual(result.superProperties.browser, 'Discord Client');
     for (const key of DESKTOP_ONLY) assert.ok(key in result.superProperties, key);
   },
@@ -111,7 +111,7 @@ const tests = {
     assert.strictEqual(assertSameUserAgent(c), UserAgent);
   },
   'unknown browser rejects before anything is sent': async () => {
-    for (const name of ['netscape', 'constructor', '', 42]) {
+    for (const name of ['netscape', 'brave', 'edge', 'constructor', '', 42]) {
       const client = createClient();
       await assert.rejects(client.login('token', name), { code: 'CLIENT_INVALID_OPTION' });
       assert.strictEqual(client.token, null);
@@ -135,15 +135,37 @@ const tests = {
     assert.doesNotMatch(assertSameUserAgent(results[0]), /Firefox/);
     assert.match(assertSameUserAgent(results[1]), /Firefox/);
   },
-  'browser client option applies before login': () => {
+  'device option is the same as the login parameter': async () => {
+    const strip = ({ superProperties, rest }) => {
+      const { client_launch_id, launch_signature, client_heartbeat_session_id, ...properties } = superProperties;
+      assert.ok(client_launch_id && launch_signature && client_heartbeat_session_id);
+      return { ...rest, 'x-super-properties': properties, Authorization: null };
+    };
+    for (const device of [...Object.keys(EXPECTED), 'web', 'android', 'ps5']) {
+      const [a, b] = await Promise.all([login(undefined, { device }), login(device)]);
+      assertSameUserAgent(a);
+      assert.deepStrictEqual(strip(a), strip(b), device);
+    }
+  },
+  'web is chrome': async () => {
+    const result = await login(undefined, { device: 'web' });
+    assert.strictEqual(result.superProperties.browser, 'Chrome');
+  },
+  'former browser option still works': () => {
     const client = createClient({ browser: 'firefox' });
+    assert.strictEqual(client.options.device, 'firefox');
+    client.destroy();
+  },
+  'device option applies before login': () => {
+    const client = createClient({ device: 'firefox' });
     assert.match(client.options.http.headers['User-Agent'], /Firefox/);
     client.destroy();
-    assert.throws(() => new Client({ browser: 'netscape' }), { code: 'CLIENT_INVALID_OPTION' });
+    assert.throws(() => new Client({ device: 'brave' }), { code: 'CLIENT_INVALID_OPTION' });
   },
   'spoofDevice after login replaces the browser': async () => {
     const { client } = await login('firefox');
     const { ClientUser } = require(join(root, 'src', 'index.js'));
+    client.presence.set = () => {};
     ClientUser.prototype.spoofDevice.call({ client }, 'mobile');
     assert.strictEqual(client.options.ws.properties.browser, 'Discord Android');
     assert.strictEqual(client.options.http.headers['User-Agent'], UserAgent);

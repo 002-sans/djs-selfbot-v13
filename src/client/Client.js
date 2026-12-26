@@ -11,7 +11,7 @@ const ActionsManager = require('./actions/ActionsManager');
 const ClientVoiceManager = require('./voice/ClientVoiceManager');
 const WebSocketManager = require('./websocket/WebSocketManager');
 const { Error, TypeError } = require('../errors');
-const { resolveBrowser } = require('../util/BrowserProfiles');
+const BuildProperties = require('../util/BuildProperties');
 const ClientProperties = require('../util/ClientProperties');
 const BaseGuildEmojiManager = require('../managers/BaseGuildEmojiManager');
 const BillingManager = require('../managers/BillingManager');
@@ -40,6 +40,7 @@ const Widget = require('../structures/Widget');
 const Application = require('../structures/interfaces/Application');
 const { Events, Status, VoiceStatus } = require('../util/Constants');
 const DataResolver = require('../util/DataResolver');
+const { resolveDevice } = require('../util/DeviceProfiles');
 const Intents = require('../util/Intents');
 const DiscordAuthWebsocket = require('../util/RemoteAuth');
 const Sweepers = require('../util/Sweepers');
@@ -57,8 +58,18 @@ class Client extends BaseClient {
 
     this._validateOptions();
 
-    // Requests sent before login (passLogin, QRLogin) must already use the chosen browser
-    if (this.options.browser) this._setBrowser(this.options.browser);
+    // Former names of the options
+    for (const [oldName, name] of [
+      ['getLastProperties', 'secure'],
+      ['browser', 'device'],
+    ]) {
+      if (!this.options[oldName]) continue;
+      process.emitWarning(`The ${oldName} option is deprecated, use ${name} instead.`, 'DeprecationWarning');
+      this.options[name] = this.options[oldName];
+    }
+
+    // Requests sent before login (passLogin, QRLogin) must already use the chosen device
+    this._setDevice(this.options.device ?? 'desktop');
 
     /**
      * Functions called when a cache is garbage collected or the Client is destroyed
@@ -278,28 +289,31 @@ class Client extends BaseClient {
   }
 
   /**
-   * Browser the client appears as (case-insensitive):
-   * * `chrome`
-   * * `brave`
+   * Browser or application the client appears as (case-insensitive):
+   * * `chrome` (or `web`)
    * * `firefox`
    * * `safari`
-   * * `edge`
    * * `opera`
-   * * `desktop` (or `application`, `app`): the Discord application
-   * @typedef {string} BrowserName
+   * * `desktop` (or `application`, `app`): the Discord application on Windows
+   * * `android` (or `mobile`)
+   * * `ios` (or `iphone`)
+   * * `ps5`
+   * * `xbox`
+   * * `vr`
+   * @typedef {string} DeviceName
    */
 
   /**
-   * Sets the browser the client appears as, for both the REST requests and the WebSocket.
-   * @param {BrowserName} browser Browser to use
+   * Sets the device the client appears as, for both the REST requests and the WebSocket.
+   * @param {DeviceName} device Device to use
    * @private
    */
-  _setBrowser(browser) {
+  _setDevice(device) {
     const { ws, http } = this.options;
     // Copied because the same options object may have been given to several clients
     this.options = {
       ...this.options,
-      browser: resolveBrowser(browser),
+      device: resolveDevice(device),
       ws: { ...ws, properties: { ...ws.properties } },
       http: { ...http, headers: { ...http.headers } },
     };
@@ -307,9 +321,46 @@ class Client extends BaseClient {
   }
 
   /**
+   * Returns the type and the release channel of the build used by this client.
+   * @returns {string[]}
+   * @private
+   */
+  _getBuildTarget() {
+    return [
+      ClientProperties.getBuildType(this.options.device),
+      this.options.ws.properties.release_channel ?? 'stable',
+    ];
+  }
+
+  /**
+   * Opens a new gateway session when a more recent build is known. The token and the cache are kept.
+   * Does nothing while the client is not ready: the next check tries again.
+   * @private
+   */
+  _restartIfOutdated() {
+    const { shards } = this.ws;
+    if (!this.isReady() || shards.some(shard => shard.status !== Status.READY)) return;
+    if (!ClientProperties.isOutdated(this.options)) return;
+
+    const previous = this.options.ws.properties.client_build_number;
+    ClientProperties.applyToClientOptions(this.options);
+    this.emit(
+      Events.DEBUG,
+      `[BUILD] Restarting: ${previous} -> ${this.options.ws.properties.client_build_number}`,
+    );
+
+    // Sent again when identifying
+    const { status, activities, afk, since } = this.presence;
+    this.options.presence = { status, activities, afk, since };
+
+    // The properties are only sent by IDENTIFY: `reset` prevents the session from being resumed
+    for (const shard of shards.values()) shard.destroy({ closeCode: 1_000, reset: true });
+  }
+
+  /**
    * Logs the client in, establishing a WebSocket connection to Discord.
    * @param {string} [token=this.token] Token of the account to log in with
-   * @param {BrowserName} [browser] Browser to appear as, for both the REST requests and the WebSocket
+   * @param {DeviceName} [device=this.options.device] Browser or application to appear as
    * @returns {Promise<string>} Token of the account used
    * @example
    * client.login('my token');
@@ -317,9 +368,9 @@ class Client extends BaseClient {
    * // Appear as Firefox
    * client.login('my token', 'firefox');
    */
-  async login(token = this.token, browser) {
+  async login(token = this.token, device) {
     if (!token || typeof token !== 'string') throw new Error('TOKEN_INVALID');
-    if (browser !== undefined && browser !== null) this._setBrowser(browser);
+    if (device !== undefined && device !== null) this._setDevice(device);
     this.token = token = token.replace(/^(Bot|Bearer)\s*/i, '');
     this.emit(
       Events.DEBUG,
@@ -343,10 +394,18 @@ class Client extends BaseClient {
 
     this.emit(Events.DEBUG, 'Preparing to connect to the gateway...');
 
-    if (this.options.getLastProperties) {
-      await ClientProperties.awaitLatest(this.options.ws?.properties?.release_channel);
+    if (this.options.secure || this.options.buildRestart) {
+      try {
+        // Clients logging in at the same time share the same request
+        await BuildProperties.refresh(...this._getBuildTarget(), BuildProperties.config.interval);
+      } catch (error) {
+        this.emit(Events.DEBUG, `[BUILD] ${error.message}. Using the last known build.`);
+      }
+      // Destroyed while fetching
+      if (this.token !== token) throw new Error('TOKEN_INVALID');
     }
     ClientProperties.applyToClientOptions(this.options);
+    if (this.options.buildRestart) BuildProperties.watch(this);
 
     try {
       await this.ws.connect();
@@ -413,6 +472,7 @@ class Client extends BaseClient {
    */
   destroy() {
     super.destroy();
+    BuildProperties.unwatch(this);
 
     for (const fn of this._cleanups) fn();
     this._cleanups.clear();
@@ -967,6 +1027,9 @@ class Client extends BaseClient {
    * @private
    */
   _validateOptions(options = this.options) {
+    for (const name of ['secure', 'buildRestart']) {
+      if (typeof options[name] !== 'boolean') throw new TypeError('CLIENT_INVALID_OPTION', name, 'a boolean');
+    }
     if (typeof options.makeCache !== 'function') {
       throw new TypeError('CLIENT_INVALID_OPTION', 'makeCache', 'a function');
     }

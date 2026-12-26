@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+## 10.9.37
+
+### Added
+
+- **ClientOptions#device** — accepte aussi `chrome`, `firefox`, `safari` et `opera`. `web` correspond maintenant à `chrome`.
+- **ClientOptions#buildRestart** — vérifie le build Discord toutes les 5 minutes et reconnecte le client dès qu'il y en a un nouveau, en gardant le token, le cache et la présence.
+- **getBuildNumber(type)** — récupère le build number `web` ou `desktop` et l'enregistre dans `.djs-selfbot-v13.json` (dossier courant), utilisé ensuite par tous les clients.
+- **Docs** — guide `docs/client-options.md` et démonstration `scripts/client-options.js`.
+
+### Changed
+
+- **ClientOptions#secure** — remplace `getLastProperties` (déprécié). Les propriétés viennent de `cordapi.dolfi.es` au lieu du scraping de Discord.
+- **ClientOptions#device** — remplace l'option `browser` de la 10.9.36 (dépréciée). Un nom inconnu lève `CLIENT_INVALID_OPTION` au lieu d'être ignoré.
+- **device `desktop` (défaut)** — `os` vaut `Windows` au lieu de `Linux`, et `browser_version` est la version d'Electron, comme l'application officielle.
+- **ClientProperties** — `client_build_number` n'est plus fixé à 698700 : c'est la valeur de repli quand aucun build plus récent n'est enregistré.
+
+### Removed
+
+- **Client#login** — navigateurs `brave` et `edge`.
+
 ## 10.9.36
 
 ### Added

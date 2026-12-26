@@ -287,7 +287,7 @@ class DiscordAuthWebsocket extends EventEmitter {
    * @returns {Promise<void>}
    */
   connect(client) {
-    if (client?.options.browser) this.#clientOptions = client.options;
+    if (client) this.#clientOptions = client.options;
     this.#createWebSocket(wsURL);
     if (client) {
       return this.#awaitLogin(client);

@@ -1,4 +1,4 @@
-// Client build/version properties are fetched automatically on login.
+// Client build/version properties come from the last known build (see Secure.js to fetch them on login).
 // Useful for quests and API headers that expect up-to-date Discord client metadata.
 
 const { Client } = require('../src/index');

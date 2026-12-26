@@ -9,6 +9,7 @@ const Messages = {
   CLIENT_NOT_READY: action => `The client needs to be logged in to ${action}.`,
 
   TOKEN_INVALID: 'An invalid token was provided.',
+  BUILD_FETCH_FAILED: reason => `Could not fetch the Discord build properties: ${reason}`,
   TOKEN_MISSING: 'Request to use token, but token was unavailable to the client.',
   TOTPKEY_MISSING: 'Request to use mfa, but TOTPKey was not set in client options.',
 
