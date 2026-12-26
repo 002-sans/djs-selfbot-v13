@@ -4,6 +4,7 @@ const EventEmitter = require('events');
 const { setTimeout, setInterval } = require('node:timers');
 const WebSocket = require('../../../WebSocket');
 const { Error } = require('../../../errors');
+const ClientProperties = require('../../../util/ClientProperties');
 const { Opcodes, VoiceOpcodes, VoiceStatus } = require('../../../util/Constants');
 const { DAVESession, getMaxProtocolVersion } = require('./DAVESession');
 
@@ -76,11 +77,13 @@ class VoiceWebSocket extends EventEmitter {
 
     this.attempts++;
 
+    const headers = ClientProperties.getWebSocketHeaders(this.client.options);
+
     /**
      * The actual WebSocket used to connect to the Voice WebSocket Server.
      * @type {WebSocket}
      */
-    this.ws = WebSocket.create(`wss://${this.connection.authentication.endpoint}/`, { v: 8 });
+    this.ws = WebSocket.create(`wss://${this.connection.authentication.endpoint}/`, { v: 8 }, { headers });
     this.emit('debug', `[WS] connecting, ${this.attempts} attempts, ${this.ws.url}`);
     this.ws.onopen = this.onOpen.bind(this);
     this.ws.onmessage = this.onMessage.bind(this);

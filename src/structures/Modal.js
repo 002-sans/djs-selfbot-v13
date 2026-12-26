@@ -18,7 +18,16 @@ class Modal {
      * A list of MessageActionRows in the modal
      * @type {MessageActionRow[]}
      */
-    this.components = data.components?.map(c => BaseMessageComponent.create(c, client)) ?? [];
+    this.components = data.components?.map(c => BaseMessageComponent.create(c, client)).filter(Boolean) ?? [];
+
+    const isSupported = (raw, built) => (raw?.length ?? 0) === (built?.length ?? 0);
+    /**
+     * Whether some components of this modal are unknown to the library and were ignored
+     * @type {boolean}
+     */
+    this.hasUnsupportedComponents =
+      !isSupported(data.components, this.components) ||
+      this.components.some((c, i) => !isSupported(data.components[i].components, c.components));
 
     /**
      * A unique string to be sent in the interaction when submitted
@@ -117,6 +126,7 @@ class Modal {
    */
   reply() {
     if (!this.applicationId || !this.client || !this.channelId || this.replied) throw new Error('Modal cannot reply');
+    if (this.hasUnsupportedComponents) throw new Error('Modal contains unsupported components');
     // Get Object
     const dataFinal = this.toJSON();
     dataFinal.components = dataFinal.components
@@ -140,11 +150,9 @@ class Modal {
       nonce,
       session_id: this.client.sessionId,
     };
-    this.client.api.interactions.post({
-      data: postData,
-    });
     this.replied = true;
-    return Util.createPromiseInteraction(this.client, nonce, 5_000, true, this);
+    const result = Util.createPromiseInteraction(this.client, nonce, 5_000, true, this);
+    return Util.awaitInteraction(this.client.api.interactions.post({ data: postData }), result);
   }
 
   // TypeScript

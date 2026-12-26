@@ -1,10 +1,52 @@
 'use strict';
 
 const { randomUUID } = require('node:crypto');
+const { setTimeout: sleep } = require('node:timers/promises');
 const Base = require('./Base');
 const ActivityFlags = require('../util/ActivityFlags');
 const { ActivityTypes } = require('../util/Constants');
 const Util = require('../util/Util');
+
+/** @type {Set<string>} Gateway activity fields accepted by {@link Activity#_patch}. */
+const ACTIVITY_DATA_KEYS = new Set([
+  'id',
+  'name',
+  'type',
+  'url',
+  'created_at',
+  'createdTimestamp',
+  'session_id',
+  'sessionId',
+  'platform',
+  'timestamps',
+  'application_id',
+  'applicationId',
+  'details',
+  'details_url',
+  'state',
+  'state_url',
+  'sync_id',
+  'syncId',
+  'flags',
+  'buttons',
+  'emoji',
+  'party',
+  'assets',
+  'secrets',
+  'metadata',
+]);
+
+/**
+ * Strips caller-only keys so they are not stored on activity instances.
+ * @param {Object} data
+ * @returns {Object}
+ */
+function pickActivityData(data) {
+  if (!data || typeof data !== 'object') return {};
+  return Object.fromEntries(Object.entries(data).filter(([k]) => ACTIVITY_DATA_KEYS.has(k)));
+}
+
+const DEFAULT_EXTERNAL_ASSET_CACHE_MS = 6 * 60 * 60 * 1000;
 
 /**
  * Activity sent in a message.
@@ -240,7 +282,8 @@ class Activity {
 
     if ('created_at' in data || 'createdTimestamp' in data) {
       /**
-       * Creation date of the activity
+       * Creation date of the activity (Unix ms). Serialized as `created_at` on the gateway;
+       * may influence profile activity order when multiple activities are shown.
        * @type {number}
        */
       this.createdTimestamp = data.created_at || data.createdTimestamp;
@@ -567,38 +610,60 @@ class RichPresenceAssets {
     });
   }
 
+  /**
+   * Whether the asset path is a nested Discord media proxy that must be re-registered via {@link RichPresence.getExternal}.
+   * @param {string} image
+   * @returns {boolean}
+   */
+  static isNestedExternalProxy(image) {
+    if (typeof image !== 'string' || !image.startsWith('mp:')) return false;
+    const externalCount = (image.match(/external\//g) ?? []).length;
+    if (externalCount > 1) return true;
+    return /mp:external\/[^/]+\/https\/(?:media\.discordapp\.net\/)?external\//.test(image);
+  }
+
+  /**
+   * Parses a rich presence image for the gateway. Never throws; invalid images become `null`.
+   * @param {?string} image
+   * @returns {?string}
+   */
   static parseImage(image) {
-    if (typeof image != 'string') {
-      image = null;
-    } else if (URL.canParse(image) && ['http:', 'https:'].includes(new URL(image).protocol)) {
-      // Discord URL:
-      image = image
+    if (typeof image !== 'string' || !image.length) return null;
+
+    if (RichPresenceAssets.isNestedExternalProxy(image)) return null;
+
+    if (URL.canParse(image) && ['http:', 'https:'].includes(new URL(image).protocol)) {
+      const converted = image
         .replace('https://cdn.discordapp.com/', 'mp:')
         .replace('http://cdn.discordapp.com/', 'mp:')
         .replace('https://media.discordapp.net/', 'mp:')
         .replace('http://media.discordapp.net/', 'mp:');
-      //
-      if (!image.startsWith('mp:')) {
-        throw new Error('INVALID_URL');
-      }
+      if (!converted.startsWith('mp:')) return null;
+      image = converted;
     } else if (/^[0-9]{17,19}$/.test(image)) {
-      // ID Assets
+      // Application asset snowflake
     } else if (['mp:', 'youtube:', 'spotify:', 'twitch:'].some(v => image.startsWith(v))) {
-      // Image
+      // Protocol-prefixed asset
     } else if (image.startsWith('external/')) {
       image = `mp:${image}`;
+    } else {
+      return null;
     }
+
+    if (RichPresenceAssets.isNestedExternalProxy(image)) return null;
     return image;
   }
 
   toJSON() {
     if (!this.largeImage && !this.largeText && !this.smallImage && !this.smallText) return null;
-    return {
-      large_image: RichPresenceAssets.parseImage(this.largeImage),
-      large_text: this.largeText,
-      small_image: RichPresenceAssets.parseImage(this.smallImage),
-      small_text: this.smallText,
-    };
+    const out = {};
+    const largeImage = RichPresenceAssets.parseImage(this.largeImage);
+    const smallImage = RichPresenceAssets.parseImage(this.smallImage);
+    if (largeImage) out.large_image = largeImage;
+    if (this.largeText) out.large_text = this.largeText;
+    if (smallImage) out.small_image = smallImage;
+    if (this.smallText) out.small_text = this.smallText;
+    return Object.keys(out).length ? out : null;
   }
 
   /**
@@ -713,14 +778,21 @@ class CustomStatus extends Activity {
 }
 
 class RichPresence extends Activity {
+  /** @type {Map<string, { value: Object[], expires: number }>} */
+  static _externalAssetCache = new Map();
+
+  /** @type {Map<string, Promise<Object[]>>} */
+  static _externalAssetInflight = new Map();
+
   /**
    * @param {Client} client Discord client
    * @param {RichPresence} [data={}] RichPresence to clone or raw data
    */
   constructor(client, data = {}) {
     if (!client) throw new Error("Class constructor RichPresence cannot be invoked without 'client'");
-    super('presence' in client ? client.presence : client, { type: 0, ...data });
-    this.setup(data);
+    const filtered = pickActivityData(data);
+    super('presence' in client ? client.presence : client, { type: 0, ...filtered });
+    this.setup(filtered);
   }
 
   /**
@@ -731,6 +803,40 @@ class RichPresence extends Activity {
   setup(data = {}) {
     this.secrets = 'secrets' in data ? data.secrets : {};
     this.metadata = 'metadata' in data ? data.metadata : {};
+    this.applicationId ??= '1352297034669101117';
+  }
+
+  /**
+   * Normalizes an external asset path with the `mp:` prefix.
+   * @param {?string} path
+   * @returns {?string}
+   * @private
+   */
+  static _normalizeExternalPath(path) {
+    if (!path || typeof path !== 'string') return null;
+    return path.startsWith('mp:') ? path : `mp:${path}`;
+  }
+
+  /**
+   * Resolves an image for the gateway: returns stable `mp:` / platform IDs as-is, or registers external URLs via the API.
+   * @param {Client} client
+   * @param {Snowflake} applicationId
+   * @param {?string} urlOrAsset URL or asset string
+   * @returns {Promise<?string>}
+   */
+  static async resolveImage(client, applicationId, urlOrAsset) {
+    if (!urlOrAsset || typeof urlOrAsset !== 'string') return null;
+
+    const parsed = RichPresenceAssets.parseImage(urlOrAsset);
+    if (parsed) return parsed;
+
+    if (URL.canParse(urlOrAsset) && ['http:', 'https:'].includes(new URL(urlOrAsset).protocol)) {
+      const [asset] = await RichPresence.getExternal(client, applicationId, urlOrAsset);
+      const path = asset?.external_asset_path ?? asset?.externalAssetPath;
+      return RichPresence._normalizeExternalPath(path);
+    }
+
+    return null;
   }
 
   /**
@@ -959,6 +1065,11 @@ class RichPresence extends Activity {
    */
   setPlatform(platform) {
     this.platform = platform;
+    if (typeof platform === 'string' && platform.toLowerCase() === 'crunchyroll') {
+      this.applicationId = '981509069309354054';
+    } else {
+      this.applicationId = '1352297034669101117';
+    }
     return this;
   }
 
@@ -1021,24 +1132,84 @@ class RichPresence extends Activity {
    */
   static async getExternal(client, applicationId, ...images) {
     if (!client || !client.token || !client.api) throw new Error('Client must be set');
-    // Check if applicationId is discord snowflake (17 , 18, 19 numbers)
     if (!/^[0-9]{17,19}$/.test(applicationId)) {
       throw new Error('Application id must be a Discord Snowflake');
     }
-    // Check if images are 1 or 2
-    if (images.length > 2) {
-      throw new Error('RichPresence can only have up to 2 external images');
+    if (images.length === 0 || images.length > 2) {
+      throw new Error('RichPresence requires 1 or 2 external image URLs');
     }
-    // Check if all images are valid URLs
-    if (images.some(image => !URL.canParse(image))) {
+    if (images.some(image => typeof image !== 'string' || !URL.canParse(image))) {
       throw new Error('Each image must be a valid URL.');
     }
-    const res = await client.api.applications[applicationId]['external-assets'].post({
-      data: {
-        urls: images,
-      },
+
+    const cacheLifetime = client.options.externalAssetCacheLifetime ?? DEFAULT_EXTERNAL_ASSET_CACHE_MS;
+    const now = Date.now();
+    const pendingUrls = [];
+    const cachedResults = new Map();
+
+    for (const url of images) {
+      const cacheKey = `${applicationId}:${url}`;
+      const cached = RichPresence._externalAssetCache.get(cacheKey);
+      if (cached && cached.expires > now) {
+        cachedResults.set(url, cached.value);
+        continue;
+      }
+      pendingUrls.push(url);
+    }
+
+    let fetched = [];
+    if (pendingUrls.length) {
+      const inflightKey = `${applicationId}:${pendingUrls.join('\0')}`;
+      let request = RichPresence._externalAssetInflight.get(inflightKey);
+
+      if (!request) {
+        request = (async () => {
+          const post = () =>
+            client.api.applications[applicationId]['external-assets'].post({
+              data: { urls: pendingUrls },
+            });
+
+          try {
+            return await post();
+          } catch (err) {
+            const retryAfter = Number(err?.retry_after ?? err?.retryAfter ?? err?.data?.retry_after);
+            if (err?.status === 429 || err?.code === 429) {
+              await sleep(Math.ceil((retryAfter > 0 ? retryAfter : 1) * 1000));
+              return await post();
+            }
+            throw err;
+          }
+        })().finally(() => {
+          RichPresence._externalAssetInflight.delete(inflightKey);
+        });
+
+        RichPresence._externalAssetInflight.set(inflightKey, request);
+      }
+
+      fetched = await request;
+
+      for (let i = 0; i < pendingUrls.length; i++) {
+        const url = pendingUrls[i];
+        const entry = fetched[i];
+        const cacheKey = `${applicationId}:${url}`;
+        RichPresence._externalAssetCache.set(cacheKey, {
+          value: entry,
+          expires: now + cacheLifetime,
+        });
+        cachedResults.set(url, entry);
+      }
+    }
+
+    return images.map(url => {
+      const item = cachedResults.get(url);
+      if (!item) return item;
+      const path = item.external_asset_path ?? item.externalAssetPath;
+      return {
+        ...item,
+        url: item.url ?? url,
+        external_asset_path: RichPresence._normalizeExternalPath(path),
+      };
     });
-    return res;
   }
 
   /**
@@ -1065,24 +1236,39 @@ class SpotifyRPC extends RichPresence {
    */
   constructor(client, options = {}) {
     if (!client) throw new Error("Class constructor SpotifyRPC cannot be invoked without 'client'");
+    const filtered = pickActivityData(options);
+    const { application_id: _appId, applicationId: _applicationId, ...spotifyFields } = filtered;
+    const userId = client?.user?.id ?? '0';
     super(client, {
       name: 'Spotify',
       type: ActivityTypes.LISTENING,
       party: {
-        id: `spotify:${client?.user?.id ?? '0'}`,
+        ...(spotifyFields.party && typeof spotifyFields.party === 'object' ? spotifyFields.party : {}),
+        id: `spotify:${userId}`,
       },
       id: 'spotify:1',
       flags: 48, // Sync + Play (ActivityFlags)
-      ...options,
+      ...spotifyFields,
     });
-    this.setup(options);
+    this.setup(filtered, userId);
   }
   /**
    * Sets the status from a JSON object
    * @param {SpotifyRPC} options data
+   * @param {string} userId
    * @private
    */
-  setup(options) {
+  setup(options, userId) {
+    this.applicationId = null;
+
+    if ('details_url' in options) this.details_url = options.details_url;
+    if ('state_url' in options) this.state_url = options.state_url;
+
+    this.party = {
+      ...(this.party && typeof this.party === 'object' ? this.party : {}),
+      id: `spotify:${userId}`,
+    };
+
     /**
      * @typedef {Object} SpotifyMetadata
      * @property {string} album_id The Spotify ID of the album of the song being played
@@ -1149,7 +1335,34 @@ class SpotifyRPC extends RichPresence {
   }
 
   toJSON() {
-    return super.toJSON({ id: false, emoji: false, platform: false, buttons: false });
+    const data = super.toJSON(
+      {
+        applicationId: false,
+        emoji: false,
+        platform: false,
+        buttons: false,
+      },
+      { id: 'id', createdTimestamp: 'created_at' },
+    );
+
+    data.id = this.id ?? 'spotify:1';
+    data.name = 'Spotify';
+    data.type = ActivityTypes.LISTENING;
+
+    if (this.details_url) data.details_url = this.details_url;
+    if (this.state_url) data.state_url = this.state_url;
+
+    if (this.party?.id) {
+      data.party = { ...this.party, id: this.party.id };
+    }
+
+    delete data.application_id;
+    if (data.assets) {
+      delete data.assets.large_url;
+      delete data.assets.small_url;
+    }
+
+    return data;
   }
 }
 

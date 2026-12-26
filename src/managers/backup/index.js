@@ -5,15 +5,14 @@ const createMaster = require('./create');
 const loadMaster = require('./load');
 const { clearGuild, fetchBuffer } = require('./util');
 
-/*
+/**
  * Creates a guild backup
- * @param {Guild} guild
+ * @param {import('../../structures/Guild').Guild} guild
  * @param {Object} [options] Backup options
  * @returns {Promise<Object>}
  */
 async function create(guild, options = {}) {
   const normalizedOptions = {
-    backupID: null,
     maxMessagesPerChannel: 10,
     doNotBackup: ['bans', 'emojis'],
     backupMembers: false,
@@ -94,10 +93,10 @@ async function create(guild, options = {}) {
   return backupData;
 }
 
-/*
+/**
  * Loads a backup into a guild
  * @param {Object} backupData
- * @param {Guild} guild
+ * @param {import('../../structures/Guild').Guild} guild
  * @param {Object} [options] Load options
  * @returns {Promise<Object>}
  */
@@ -111,12 +110,17 @@ async function load(backupData, guild, options = {}) {
   };
 
   if (normalizedOptions.clearGuildBeforeRestore) {
-    await clearGuild(guild);
+    await clearGuild(guild, normalizedOptions);
   }
 
-  await Promise.all([loadMaster.loadConfig(guild, backupData), loadMaster.loadRoles(guild, backupData)]);
+  await loadMaster.loadConfig(guild, backupData);
+  await loadMaster.loadRoles(guild, backupData, normalizedOptions);
   await new Promise(resolve => setTimeout(resolve, 3000));
-  await loadMaster.loadChannels(guild, backupData, normalizedOptions);
+  await loadMaster.loadChannels(guild, backupData, {
+    ...normalizedOptions,
+    restoreChannels: 2,
+    restoreInterval: 2_000,
+  });
 
   const restorePromises = [
     loadMaster.loadAFK(guild, backupData),
@@ -124,11 +128,11 @@ async function load(backupData, guild, options = {}) {
   ];
 
   if (!normalizedOptions.doNotBackup?.includes('emojis')) {
-    restorePromises.push(loadMaster.loadEmojis(guild, backupData));
+    restorePromises.push(loadMaster.loadEmojis(guild, backupData, normalizedOptions));
   }
 
   if (!normalizedOptions.doNotBackup?.includes('bans')) {
-    restorePromises.push(loadMaster.loadBans(guild, backupData));
+    restorePromises.push(loadMaster.loadBans(guild, backupData, normalizedOptions));
   }
 
   await Promise.all(restorePromises);

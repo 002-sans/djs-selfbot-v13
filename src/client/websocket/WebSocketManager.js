@@ -119,7 +119,18 @@ class WebSocketManager extends EventEmitter {
    * @private
    */
   debug(message, shard) {
+    if (!this.debugging) return;
     this.client.emit(Events.DEBUG, `[WS => ${shard ? `Shard ${shard.id}` : 'Manager'}] ${message}`);
+  }
+
+  /**
+   * Whether anything listens to the debug event (lets hot paths skip building debug strings)
+   * @type {boolean}
+   * @readonly
+   * @private
+   */
+  get debugging() {
+    return this.client.listenerCount(Events.DEBUG) > 0;
   }
 
   /**
@@ -127,12 +138,8 @@ class WebSocketManager extends EventEmitter {
    * @private
    */
   async connect() {
-    try {
-      await ClientProperties.awaitLatest(this.client.options?.ws?.properties?.release_channel);
-      ClientProperties.applyToClientOptions(this.client.options);
-    } catch {
-      // Fallback to default properties if network is restricted
-    }
+    // Ne fetch pas les propriétés ici : uniquement via `getBuildNumber()`, ou `secure` / `buildRestart` au login.
+    ClientProperties.applyToClientOptions(this.client.options);
 
     let gatewayURL = 'wss://gateway.discord.gg';
     await this.client.api.gateway
@@ -342,16 +349,24 @@ class WebSocketManager extends EventEmitter {
       }
     }
 
-    if (this.packetQueue.length) {
-      const item = this.packetQueue.shift();
-      setImmediate(() => {
-        this.handlePacket(item.packet, item.shard);
-      }).unref();
+    if (this.packetQueue.length && this.status === Status.READY) {
+      for (const item of this.packetQueue.splice(0)) this.dispatchPacket(item.packet, item.shard);
     }
 
-    if (packet && PacketHandlers[packet.t]) {
+    if (packet) this.dispatchPacket(packet, shard);
+    return true;
+  }
+
+  /**
+   * Runs the handler of a packet, or emits unhandledPacket.
+   * @param {Object} packet The packet to be handled
+   * @param {WebSocketShard} shard The shard that received it
+   * @private
+   */
+  dispatchPacket(packet, shard) {
+    if (PacketHandlers[packet.t]) {
       PacketHandlers[packet.t](this.client, packet, shard);
-    } else if (packet) {
+    } else {
       /**
        * Emitted whenever a packet isn't handled.
        * @event Client#unhandledPacket
@@ -360,8 +375,6 @@ class WebSocketManager extends EventEmitter {
        */
       this.client.emit(Events.UNHANDLED_PACKET, packet, shard);
     }
-
-    return true;
   }
 
   /**

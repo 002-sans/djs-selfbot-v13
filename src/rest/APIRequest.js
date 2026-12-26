@@ -4,7 +4,9 @@ const Buffer = require('node:buffer').Buffer;
 const { setTimeout } = require('node:timers');
 const { FormData, buildConnector, Client, ProxyAgent } = require('undici');
 const { ciphers } = require('../util/Constants');
+const { getBrowserHeaders } = require('../util/DeviceProfiles');
 const Util = require('../util/Util');
+const ProxySupport = require('../util/ProxySupport');
 
 let agent = null;
 
@@ -30,18 +32,30 @@ class APIRequest {
   }
 
   make(captchaKey, captchaRqToken) {
-    if (!agent) {
-      const r_ = Util.checkUndiciProxyAgent(this.client.options.http.agent);
-      if (!r_) {
-        agent = new Client('https://discord.com', {
-          connect: buildConnector({ ciphers: ciphers.join(':') }),
-        });
-      } else {
-        agent = new ProxyAgent({
-          ...r_,
-          ciphers: ciphers.join(':'),
-        });
+    // Proxy prioritaire : `client.options.proxy` (http/https/socks), mis en
+    // cache sur le client. Sinon, comportement historique via options.http.agent.
+    let dispatcher;
+    if (this.client.options.proxy) {
+      if (this.client._restDispatcher === undefined) {
+        this.client._restDispatcher = ProxySupport.createRestDispatcher(this.client.options.proxy);
       }
+      dispatcher = this.client._restDispatcher;
+    }
+    if (!dispatcher) {
+      if (!agent) {
+        const r_ = Util.checkUndiciProxyAgent(this.client.options.http.agent);
+        if (!r_) {
+          agent = new Client('https://discord.com', {
+            connect: buildConnector({ ciphers: ciphers.join(':') }),
+          });
+        } else {
+          agent = new ProxyAgent({
+            ...r_,
+            ciphers: ciphers.join(':'),
+          });
+        }
+      }
+      dispatcher = agent;
     }
 
     const API =
@@ -55,7 +69,8 @@ class APIRequest {
       'accept-language': 'en-US',
       priority: 'u=1, i',
       referer: 'https://discord.com/channels/@me',
-      'sec-ch-ua': '"Not)A;Brand";v="8", "Chromium";v="138"',
+      // Set by getBrowserHeaders
+      'sec-ch-ua': undefined,
       'sec-ch-ua-mobile': '?0',
       'sec-ch-ua-platform': '"Windows"',
       'sec-fetch-dest': 'empty',
@@ -68,6 +83,7 @@ class APIRequest {
       )}`,
       origin: 'https://discord.com',
       'x-debug-options': 'bugReporterEnabled',
+      ...getBrowserHeaders(this.fullUserAgent),
       ...this.client.options.http.headers,
       'User-Agent': this.fullUserAgent,
     };
@@ -142,7 +158,7 @@ class APIRequest {
         body,
         signal: controller.signal,
         redirect: 'follow',
-        dispatcher: agent,
+        dispatcher,
         credentials: 'include',
       })
       .finally(() => clearTimeout(timeout));

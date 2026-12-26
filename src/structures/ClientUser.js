@@ -299,18 +299,21 @@ class ClientUser extends User {
   }
 
   /**
-   * Spoofs the client user device (e.g. desktop, mobile, android, iphone, web, ps5, xbox, vr).
-   * @param {string} [device='desktop'] Device profile to spoof
+   * Spoofs the client user device. The gateway only sees it after the next identify.
+   * @param {DeviceName} [device='desktop'] Device to spoof
    * @returns {ClientUser}
    * @example
    * client.user.spoofDevice('mobile');
    */
   spoofDevice(device = 'desktop') {
-    const ClientProperties = require('../util/ClientProperties');
-    this.client.options.device = device;
-    ClientProperties.applyToClientOptions(this.client.options);
+    this.client._setDevice(device);
     if (this.client.presence) {
-      this.client.presence.set({});
+      this.client.presence.set({
+        status: this.client.presence.status,
+        activities: this.client.presence.activities,
+        afk: this.client.presence.afk,
+        since: this.client.presence.since,
+      });
     }
     return this;
   }

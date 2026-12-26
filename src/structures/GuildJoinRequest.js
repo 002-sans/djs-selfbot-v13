@@ -67,7 +67,8 @@ class GuildJoinRequest extends Base {
        * The responses to the guild's join form questions
        * @type {Array<{ question: string, answers: ?string }>}
        */
-      this.responses = data.form_responses.map(r => ({
+      const responses = data.form_responses ?? [];
+      this.responses = responses.map(r => ({
         question: r.label,
         answers: r.response ?? null,
       }));

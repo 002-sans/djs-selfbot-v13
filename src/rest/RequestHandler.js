@@ -57,7 +57,12 @@ class RequestHandler {
     this.limit = -1;
   }
 
+  get burst() {
+    return String(this.manager.client.options.apiRequestMethod).toLowerCase() === 'burst';
+  }
+
   async push(request) {
+    if (this.burst) return this.execute(request);
     await this.queue.wait();
     try {
       return await this.execute(request);
@@ -120,7 +125,8 @@ class RequestHandler {
      * After calculations have been done, pre-emptively stop further requests
      * Potentially loop until this task can run if e.g. the global rate limit is hit twice
      */
-    while (this.limited) {
+    // Burst only ignores Discord's limits; the user's own restGlobalRateLimit throttle still applies
+    while (this.burst ? this.globalLimited : this.limited) {
       const isGlobal = this.globalLimited;
       let limit, timeout, delayPromise;
 
@@ -263,8 +269,12 @@ class RequestHandler {
       if (retryAfter > 0) {
         // If the global rate limit header is set, that means we hit the global rate limit
         if (res.headers.get('x-ratelimit-global')) {
-          this.manager.globalRemaining = 0;
-          this.manager.globalReset = Date.now() + retryAfter;
+          if (this.burst) {
+            sublimitTimeout = retryAfter;
+          } else {
+            this.manager.globalRemaining = 0;
+            this.manager.globalReset = Date.now() + retryAfter;
+          }
         } else if (!this.localLimited) {
           /*
            * This is a sublimit (e.g. 2 channel name changes/10 minutes) since the headers don't indicate a
@@ -341,6 +351,17 @@ class RequestHandler {
     Timeout : ${timeout}ms
     Sublimit: ${sublimitTimeout ? `${sublimitTimeout}ms` : 'None'}`,
         );
+
+        if (this.burst) {
+          throw new RateLimitError({
+            timeout: sublimitTimeout ?? timeout,
+            limit,
+            method: request.method,
+            path: request.path,
+            route: request.route,
+            global: isGlobal,
+          });
+        }
 
         await this.onRateLimit(request, limit, timeout, isGlobal);
 

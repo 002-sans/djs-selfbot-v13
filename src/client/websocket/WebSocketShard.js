@@ -2,10 +2,13 @@
 
 const EventEmitter = require('node:events');
 const { setTimeout, setInterval, clearTimeout } = require('node:timers');
+const nodeZlib = require('node:zlib');
 const WebSocket = require('../../WebSocket');
 const { Status, Events, ShardEvents, Opcodes, WSEvents, WSCodes } = require('../../util/Constants');
 const Intents = require('../../util/Intents');
 const Util = require('../../util/Util');
+const ClientProperties = require('../../util/ClientProperties');
+const ProxySupport = require('../../util/ProxySupport');
 
 const STATUS_KEYS = Object.keys(Status);
 const CONNECTION_STATE = Object.keys(WebSocket.WebSocket);
@@ -15,6 +18,24 @@ let zlib;
 try {
   zlib = require('zlib-sync');
 } catch {} // eslint-disable-line no-empty
+
+const ZLIB_SUFFIX = [0x00, 0x00, 0xff, 0xff];
+
+function endsWithZlibSuffix(data) {
+  const l = data.length;
+  return (
+    l >= 4 &&
+    data[l - 4] === ZLIB_SUFFIX[0] &&
+    data[l - 3] === ZLIB_SUFFIX[1] &&
+    data[l - 2] === ZLIB_SUFFIX[2] &&
+    data[l - 1] === ZLIB_SUFFIX[3]
+  );
+}
+
+function redactPacket(data) {
+  if (data?.d?.token) return JSON.stringify({ ...data, d: { ...data.d, token: '[REDACTED]' } });
+  return JSON.stringify(data);
+}
 
 /**
  * Represents a Shard's WebSocket connection
@@ -133,6 +154,22 @@ class WebSocketShard extends EventEmitter {
      * @private
      */
     Object.defineProperty(this, 'inflate', { value: null, writable: true });
+
+    /**
+     * The node:zlib inflate stream used for zlib-stream when zlib-sync is not installed
+     * @name WebSocketShard#nativeInflate
+     * @type {?Inflate}
+     * @private
+     */
+    Object.defineProperty(this, 'nativeInflate', { value: null, writable: true });
+
+    /**
+     * Decompressed chunks waiting for the end of the current payload
+     * @name WebSocketShard#inflateChunks
+     * @type {Buffer[]}
+     * @private
+     */
+    Object.defineProperty(this, 'inflateChunks', { value: [], writable: true });
 
     /**
      * The HELLO timeout
@@ -255,15 +292,17 @@ class WebSocketShard extends EventEmitter {
         this.destroy({ emit: false });
       }
 
-      const wsQuery = { v: client.options.ws.version };
+      const wsQuery = { v: client.options.ws.version, compress: 'zlib-stream' };
 
+      this._destroyNativeInflate();
       if (zlib) {
         this.inflate = new zlib.Inflate({
           chunkSize: 65535,
           flush: zlib.Z_SYNC_FLUSH,
           to: WebSocket.encoding === 'json' ? 'string' : '',
         });
-        wsQuery.compress = 'zlib-stream';
+      } else {
+        this._createNativeInflate();
       }
 
       this.debug(
@@ -271,7 +310,7 @@ class WebSocketShard extends EventEmitter {
     Gateway    : ${gateway}
     Version    : ${client.options.ws.version}
     Encoding   : ${WebSocket.encoding}
-    Compression: ${zlib ? 'zlib-stream' : 'none'}
+    Compression: zlib-stream (${zlib ? 'zlib-sync' : 'node:zlib'})
     Agent      : ${Util.verifyProxyAgent(client.options.ws.agent)}`,
       );
 
@@ -280,10 +319,26 @@ class WebSocketShard extends EventEmitter {
       this.setWsCloseTimeout(-1);
       this.connectedAt = Date.now();
 
+      // Proxy : agent construit depuis `client.options.proxy` (prioritaire),
+      // sinon rétro-compat avec `client.options.ws.agent` ({ httpAgent, httpsAgent }).
+      let wsAgent;
+      if (client.options.proxy) {
+        if (client._wsProxyAgent === undefined) {
+          client._wsProxyAgent = ProxySupport.createWebSocketAgent(client.options.proxy);
+        }
+        wsAgent = client._wsProxyAgent || undefined;
+      } else if (Util.verifyProxyAgent(client.options.ws.agent)) {
+        wsAgent = client.options.ws.agent;
+      }
+
       // Adding a handshake timeout to just make sure no zombie connection appears.
       const ws = (this.connection = WebSocket.create(gateway, wsQuery, {
         handshakeTimeout: 30_000,
-        agent: Util.verifyProxyAgent(client.options.ws.agent) ? client.options.ws.agent : undefined,
+        agent: wsAgent,
+        headers: ClientProperties.getWebSocketHeaders(client.options),
+        // Payloads are already zlib-stream compressed; Discord's JSON is validated by JSON.parse anyway
+        perMessageDeflate: false,
+        skipUTF8Validation: true,
       }));
       ws.onopen = this.onOpen.bind(this);
       ws.onmessage = this.onMessage.bind(this);
@@ -307,19 +362,70 @@ class WebSocketShard extends EventEmitter {
    * @private
    */
   onMessage({ data }) {
-    let raw;
     if (data instanceof ArrayBuffer) data = new Uint8Array(data);
+    if (typeof data === 'string') {
+      this._handleRaw(data);
+      return;
+    }
+    const flush = endsWithZlibSuffix(data);
     if (zlib) {
-      const l = data.length;
-      const flush =
-        l >= 4 && data[l - 4] === 0x00 && data[l - 3] === 0x00 && data[l - 2] === 0xff && data[l - 1] === 0xff;
-
       this.inflate.push(data, flush && zlib.Z_SYNC_FLUSH);
       if (!flush) return;
-      raw = this.inflate.result;
-    } else {
-      raw = data;
+      if (this.inflate.err) {
+        this.manager.client.emit(Events.SHARD_ERROR, new Error(`zlib inflate failed: ${this.inflate.msg}`), this.id);
+        return;
+      }
+      this._handleRaw(this.inflate.result);
+      return;
     }
+    const inflate = this.nativeInflate;
+    if (!inflate) {
+      this._handleRaw(data);
+      return;
+    }
+    inflate.write(data);
+    if (!flush) return;
+    inflate.flush(nodeZlib.constants.Z_SYNC_FLUSH, () => {
+      if (this.nativeInflate !== inflate || !this.inflateChunks.length) return;
+      const raw = this.inflateChunks.length === 1 ? this.inflateChunks[0] : Buffer.concat(this.inflateChunks);
+      this.inflateChunks = [];
+      this._handleRaw(raw);
+    });
+  }
+
+  /**
+   * Creates the node:zlib inflate stream used when zlib-sync is not installed.
+   * @private
+   */
+  _createNativeInflate() {
+    const inflate = nodeZlib.createInflate({ chunkSize: 65_535, flush: nodeZlib.constants.Z_SYNC_FLUSH });
+    this.inflateChunks = [];
+    inflate.on('data', chunk => {
+      if (this.nativeInflate === inflate) this.inflateChunks.push(chunk);
+    });
+    inflate.on('error', err => {
+      if (this.nativeInflate === inflate) this.manager.client.emit(Events.SHARD_ERROR, err, this.id);
+    });
+    this.nativeInflate = inflate;
+  }
+
+  /**
+   * Destroys the node:zlib inflate stream, dropping any pending output.
+   * @private
+   */
+  _destroyNativeInflate() {
+    const inflate = this.nativeInflate;
+    this.nativeInflate = null;
+    this.inflateChunks = [];
+    inflate?.destroy();
+  }
+
+  /**
+   * Decodes and dispatches a decompressed gateway payload.
+   * @param {string|Buffer|Uint8Array} raw Payload
+   * @private
+   */
+  _handleRaw(raw) {
     let packet;
     try {
       packet = WebSocket.unpack(raw);
@@ -774,13 +880,14 @@ class WebSocketShard extends EventEmitter {
    * @private
    */
   _send(data) {
+    const debugging = this.manager.debugging;
     if (this.connection?.readyState !== WebSocket.OPEN) {
-      this.debug(`Tried to send packet '${JSON.stringify(data)}' but no WebSocket is available!`);
+      if (debugging) this.debug(`Tried to send packet '${redactPacket(data)}' but no WebSocket is available!`);
       this.destroy({ closeCode: 4_000 });
       return;
     }
 
-    this.debug(`[WebSocketShard] send packet '${JSON.stringify(data)}'`);
+    if (debugging) this.debug(`[WebSocketShard] send packet '${redactPacket(data)}'`);
     this.connection.send(WebSocket.pack(data), err => {
       if (err) this.manager.client.emit(Events.SHARD_ERROR, err, this.id);
     });
@@ -832,23 +939,27 @@ class WebSocketShard extends EventEmitter {
     );
     // Step 1: Close the WebSocket connection, if any, otherwise, emit DESTROYED
     if (this.connection) {
+      // Référence locale stable : `connection.close()` peut déclencher de façon
+      // SYNCHRONE le handler 'close' qui remet `this.connection` à null, ce qui
+      // faisait crasher les lectures `this.connection.readyState` suivantes.
+      const connection = this.connection;
       // If the connection is currently opened, we will (hopefully) receive close
-      if (this.connection.readyState === WebSocket.OPEN) {
-        this.connection.close(closeCode);
-        this.debug(`[WebSocket] Close: Tried closing. | WS State: ${CONNECTION_STATE[this.connection.readyState]}`);
+      if (connection.readyState === WebSocket.OPEN) {
+        connection.close(closeCode);
+        this.debug(`[WebSocket] Close: Tried closing. | WS State: ${CONNECTION_STATE[connection?.readyState ?? WebSocket.CLOSED]}`);
       } else {
         // Connection is not OPEN
-        this.debug(`WS State: ${CONNECTION_STATE[this.connection.readyState]}`);
+        this.debug(`WS State: ${CONNECTION_STATE[connection.readyState]}`);
         // Attempt to close the connection just in case
         try {
-          this.connection.close(closeCode);
+          connection.close(closeCode);
         } catch (err) {
           this.debug(
             `[WebSocket] Close: Something went wrong while closing the WebSocket: ${
               err.message || err
-            }. Forcefully terminating the connection | WS State: ${CONNECTION_STATE[this.connection.readyState]}`,
+            }. Forcefully terminating the connection | WS State: ${CONNECTION_STATE[connection?.readyState ?? WebSocket.CLOSED]}`,
           );
-          this.connection.terminate();
+          connection.terminate();
         }
         // Emit the destroyed event if needed
         if (emit) this._emitDestroyed();
@@ -866,6 +977,7 @@ class WebSocketShard extends EventEmitter {
 
     // Step 2: Null the connection object
     this.connection = null;
+    this._destroyNativeInflate();
 
     // Step 3: Set the shard status to DISCONNECTED
     this.status = Status.DISCONNECTED;

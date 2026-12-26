@@ -7,7 +7,6 @@ const { StringDecoder } = require('node:string_decoder');
 const { setTimeout } = require('node:timers');
 const { fetch } = require('undici');
 const WebSocket = require('ws');
-const { UserAgent } = require('./Constants');
 const Options = require('./Options');
 
 const defaultClientOptions = Options.createDefault();
@@ -56,6 +55,7 @@ class DiscordAuthWebsocket extends EventEmitter {
   #ticket = null;
   #fingerprint = '';
   #userDecryptString = '';
+  #clientOptions = defaultClientOptions;
 
   /**
    * Creates a new DiscordAuthWebsocket instance.
@@ -90,7 +90,7 @@ class DiscordAuthWebsocket extends EventEmitter {
     this.#ws = new WebSocket(url, {
       headers: {
         Origin: 'https://discord.com',
-        'User-Agent': UserAgent,
+        'User-Agent': this.#clientOptions.http.headers['User-Agent'],
       },
     });
     this.#handleWebSocket();
@@ -287,6 +287,7 @@ class DiscordAuthWebsocket extends EventEmitter {
    * @returns {Promise<void>}
    */
   connect(client) {
+    if (client) this.#clientOptions = client.options;
     this.#createWebSocket(wsURL);
     if (client) {
       return this.#awaitLogin(client);
@@ -335,11 +336,11 @@ class DiscordAuthWebsocket extends EventEmitter {
         'Sec-Fetch-Mode': 'cors',
         'Sec-Fetch-Site': 'same-origin',
         'X-Debug-Options': 'bugReporterEnabled',
-        'X-Super-Properties': `${Buffer.from(JSON.stringify(defaultClientOptions.ws.properties), 'ascii').toString(
+        'X-Super-Properties': `${Buffer.from(JSON.stringify(this.#clientOptions.ws.properties), 'ascii').toString(
           'base64',
         )}`,
         'X-Discord-Locale': 'en-US',
-        'User-Agent': UserAgent,
+        'User-Agent': this.#clientOptions.http.headers['User-Agent'],
         Referer: 'https://discord.com/channels/@me',
         Connection: 'keep-alive',
         Origin: 'https://discord.com',
@@ -378,5 +379,7 @@ class DiscordAuthWebsocket extends EventEmitter {
     };
   }
 }
+
+DiscordAuthWebsocket.AuthEvent = Event;
 
 module.exports = DiscordAuthWebsocket;

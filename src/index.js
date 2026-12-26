@@ -3,11 +3,11 @@
 // "Root" classes (starting points)
 exports.BaseClient = require('./client/BaseClient');
 exports.Client = require('./client/Client');
-/* @deprecated This will be removed in the next major version */
+/** @deprecated This will be removed in the next major version */
 exports.Shard = require('./sharding/Shard');
-/* @deprecated This will be removed in the next major version */
+/** @deprecated This will be removed in the next major version */
 exports.ShardClientUtil = require('./sharding/ShardClientUtil');
-/* @deprecated This will be removed in the next major version */
+/** @deprecated This will be removed in the next major version */
 exports.ShardingManager = require('./sharding/ShardingManager');
 exports.WebhookClient = require('./client/WebhookClient');
 
@@ -28,6 +28,8 @@ exports.Intents = require('./util/Intents');
 exports.LimitedCollection = require('./util/LimitedCollection');
 exports.MessageFlags = require('./util/MessageFlags');
 exports.Options = require('./util/Options');
+exports.ClientProperties = require('./util/ClientProperties');
+exports.getBuildNumber = require('./util/BuildProperties').getBuildNumber;
 exports.Permissions = require('./util/Permissions');
 exports.RateLimitError = require('./rest/RateLimitError');
 exports.RoleFlags = require('./util/RoleFlags');

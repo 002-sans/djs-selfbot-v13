@@ -7,6 +7,34 @@ const { ActivityTypes, Opcodes } = require('../util/Constants');
 const CustomStatusActivityTypes = [ActivityTypes.CUSTOM, ActivityTypes[ActivityTypes.CUSTOM]];
 
 /**
+ * @typedef {Object} ClientPresenceSetOptions
+ * @property {boolean} [keepCustomStatus=true] Re-inject the cached custom status when the activities array omits one
+ */
+
+/**
+ * Serializes a single activity for the gateway without mutating the source instance.
+ * @param {Object} activity
+ * @returns {Object}
+ * @private
+ */
+function activityToWire(activity) {
+  if (activity != null && typeof activity.toJSON === 'function') return activity.toJSON();
+
+  const copy = { ...activity };
+  copy.type ??= ActivityTypes.PLAYING;
+  copy.type = typeof copy.type === 'number' ? copy.type : ActivityTypes[copy.type];
+
+  if (CustomStatusActivityTypes.includes(copy.type)) {
+    if (!copy.state) {
+      copy.state = copy.name;
+      copy.name = 'Custom Status';
+    }
+  }
+
+  return copy;
+}
+
+/**
  * Represents the client's presence.
  * @extends {Presence}
  */
@@ -18,12 +46,20 @@ class ClientPresence extends Presence {
   /**
    * Sets the client's presence
    * @param {PresenceData} presence The data to set the presence to
+   * @param {ClientPresenceSetOptions} [options] Options for this update
    * @returns {ClientPresence}
    */
-  set(presence) {
-    const packet = this._parse(presence);
-    this._patch(packet);
-    packet.activities = this.activities.map(a => (typeof a.toJSON === 'function' ? a.toJSON() : a));
+  set(presence, options = {}) {
+    const parsed = this._parse(presence, options);
+    const wireActivities = parsed.wireActivities;
+
+    const packet = {
+      status: parsed.status,
+      since: parsed.since,
+      afk: parsed.afk,
+      activities: wireActivities,
+    };
+
     if (this.client.ws && typeof this.client.ws.broadcast === 'function') {
       try {
         this.client.ws.broadcast({ op: Opcodes.STATUS_UPDATE, d: packet });
@@ -31,67 +67,78 @@ class ClientPresence extends Presence {
         // Safe catch if broadcast invoked before WebSocket connection is established
       }
     }
+
+    if (this.client.options.warnDuplicateActivities) {
+      const seen = new Set();
+      for (const activity of wireActivities) {
+        const applicationId = activity.application_id ?? activity.applicationId;
+        if (!applicationId) continue;
+        if (seen.has(applicationId)) {
+          this.client.emit(
+            'warn',
+            `[ClientPresence] Multiple activities share application_id ${applicationId}; Discord only shows one of them.`,
+          );
+        }
+        seen.add(applicationId);
+      }
+    }
+
+    this._patch({
+      status: parsed.status,
+      since: parsed.since,
+      afk: parsed.afk,
+      activities: wireActivities,
+    });
+
     return this;
   }
 
   /**
    * Parses presence data into a packet ready to be sent to Discord
    * @param {PresenceData} presence The data to parse
-   * @returns {APIPresence}
+   * @param {ClientPresenceSetOptions} [options]
+   * @returns {APIPresence & { wireActivities: Object[] }}
    * @private
    */
-  _parse({ status, since, afk, activities }) {
+  _parse(presence, options = {}) {
+    const { status, since, afk, activities } = presence;
+    const { keepCustomStatus = true } = options;
+
     const data = {
       activities: [],
+      wireActivities: [],
       afk: typeof afk === 'boolean' ? afk : this.afk,
-      since: typeof since === 'number' && !Number.isNaN(since) ? this.since : 0,
+      since: typeof since === 'number' && !Number.isNaN(since) ? since : 0,
       status: status ?? this.status,
     };
 
-    // Récupère le custom status actuellement en cache pour ne pas l'écraser
-    // lors d'un setActivity / setStatus qui ne touche pas au custom status
-    const existingCustom = this.activities?.find(a =>
-      CustomStatusActivityTypes.includes(a.type),
-    );
+    const existingCustom = this.activities?.find(a => CustomStatusActivityTypes.includes(a.type));
 
     if (activities?.length) {
       let hasCustom = false;
+      const wireActivities = [];
+
       for (const [i, activity] of activities.entries()) {
-        if (typeof activity.name !== 'string') throw new TypeError('INVALID_TYPE', `activities[${i}].name`, 'string');
+        const name = activity?.name;
+        if (typeof name !== 'string') throw new TypeError('INVALID_TYPE', `activities[${i}].name`, 'string');
 
-        activity.type ??= ActivityTypes.PLAYING;
-        if (typeof activity.type === 'string') activity.type = ActivityTypes[activity.type];
-
-        if (CustomStatusActivityTypes.includes(activity.type)) {
+        const type = activity.type ?? ActivityTypes.PLAYING;
+        if (CustomStatusActivityTypes.includes(type) || CustomStatusActivityTypes.includes(ActivityTypes[type])) {
           hasCustom = true;
-          if (!activity.state) {
-            activity.state = activity.name;
-            activity.name = 'Custom Status';
-          }
         }
 
-        data.activities.push(activity);
+        wireActivities.push(activityToWire(activity));
       }
 
-      // Si le tableau d'activités passé ne contient pas de custom status,
-      // réinjecte celui du cache pour ne pas le perdre
-      if (!hasCustom && existingCustom) {
-        data.activities.unshift({
-          type: typeof existingCustom.type === 'string'
-            ? ActivityTypes[existingCustom.type]
-            : existingCustom.type,
-          name: existingCustom.name ?? 'Custom Status',
-          state: existingCustom.state ?? null,
-          emoji: existingCustom.emoji ?? null,
-        });
+      if (!hasCustom && keepCustomStatus && existingCustom) {
+        wireActivities.unshift(activityToWire(existingCustom));
       }
-    } else if (!activities && (status || afk || since) && this.activities.length) {
-      data.activities.push(
-        ...this.activities.map(a => {
-          if (typeof a.type === 'string') a.type = ActivityTypes[a.type];
-          return a;
-        }),
-      );
+
+      data.wireActivities = wireActivities;
+    } else if (!activities && this.activities?.length) {
+      data.wireActivities = this.activities.map(a => activityToWire(a));
+    } else {
+      data.wireActivities = [];
     }
 
     return data;

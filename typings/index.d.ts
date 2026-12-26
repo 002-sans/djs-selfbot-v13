@@ -195,6 +195,37 @@ import {
   APIMediaGalleryItem,
 } from './rawDataTypes';
 import { Socket } from 'node:dgram';
+import type { BackupCreateOptions, BackupData, BackupInfo, BackupLoadOptions } from './backup';
+import type {
+  ApplicationData,
+  OrbsData,
+  QuestAutoCompleteOptions,
+  QuestConfig,
+  QuestData,
+  QuestEnrollOptions,
+  QuestHeartbeatOptions,
+  QuestRawData,
+  QuestUserStatus,
+  QuestVideoProgressOptions,
+} from './quest';
+
+export type APIRequestMethod = 'Sequential' | 'Burst' | 'sequential' | 'burst';
+
+export interface ClientBackupOptions {
+  /** Ms between each batch in backup create/load, in both Sequential and Burst (default 2000). Categories are not batched. */
+  interval?: number;
+  /** Channels per batch (default 2). */
+  channels?: number;
+  /** When `maxMessagesPerChannel <= 0`, batch size override (default min 8). */
+  createChannels?: number;
+  /** When `maxMessagesPerChannel <= 0`, pause between batches (default 0). */
+  createInterval?: number;
+  /** Salons deleted per batch in `clearGuild` (default max(channels×4, 16)); never waits between batches. */
+  clearChannels?: number;
+}
+
+export type * from './backup';
+export type * from './quest';
 
 //#region Classes
 
@@ -225,11 +256,23 @@ export class RichPresence extends Activity {
   public setButtons(...button: RichButton[]): this;
   public addButton(name: string, url: string): this;
   public setJoinSecret(join?: string): this;
-  public setPlatform(platform?: ActivityPlatform): this;
+  public setPlatform(platform?: ActivityPlatform | string): this;
   public static getExternal(client: Client, applicationId: Snowflake, ...images: string[]): Promise<ExternalAssets[]>;
+  public static resolveImage(client: Client, applicationId: Snowflake, urlOrAsset?: string | null): Promise<string | null>;
+}
+
+export interface RemoteAuthEvents {
+  READY: 'ready';
+  ERROR: 'error';
+  CANCEL: 'cancel';
+  WAIT_SCAN: 'pending';
+  FINISH: 'finish';
+  CLOSED: 'closed';
+  DEBUG: 'debug';
 }
 
 export class DiscordAuthWebsocket extends EventEmitter {
+  public static AuthEvent: RemoteAuthEvents;
   constructor();
   public token: string;
   public readonly user: {
@@ -892,7 +935,7 @@ export class Client<Ready extends boolean = boolean> extends BaseClient {
   public fetchGuildWidget(guild: GuildResolvable): Promise<Widget>;
   public refreshAttachmentURL(...urls: string[]): Promise<{ original: string; refreshed: string }[]>;
   public sleep(timeout: number): Promise<void>;
-  public login(token?: string): Promise<string>;
+  public login(token?: string, device?: DeviceName): Promise<string>;
   /** @deprecated This method will not be updated until I find the most convenient way to implement MFA. */
   public passLogin(email: string, password: string): Promise<string | null>;
   public QRLogin(): Promise<void>;
@@ -990,11 +1033,15 @@ export type OAuth2AuthorizeOptions = {
   webhook_channel_id?: Snowflake;
 } & Record<string, unknown>;
 
+export interface ClientPresenceSetOptions {
+  keepCustomStatus?: boolean;
+}
+
 export class ClientPresence extends Presence {
   private constructor(client: Client, data: RawPresenceData);
-  private _parse(data: PresenceData): RawPresenceData;
+  private _parse(data: PresenceData, options?: ClientPresenceSetOptions): RawPresenceData;
 
-  public set(presence: PresenceData): ClientPresence;
+  public set(presence: PresenceData, options?: ClientPresenceSetOptions): ClientPresence;
 }
 
 export interface FetchUserProfileOptions {
@@ -1073,7 +1120,7 @@ export class ClientUser extends User {
   public stopRinging(channel: ChannelResolvable): Promise<void>;
   public fetchBurstCredit(): Promise<number>;
   public setPronouns(pronouns?: string | null): Promise<this>;
-  public setClan(guild?: GuildIDResolve): Promise<this>;
+  public setClan(guild?: GuildResolvable): Promise<this>;
   public deleteClan(): Promise<this>;
   public setGlobalName(globalName?: string | null): Promise<this>;
   public addWidget(type: WidgetType, gameId: string, comment?: string | null, tags?: string[]): Promise<any>;
@@ -1082,7 +1129,7 @@ export class ClientUser extends User {
   public setNameStyle(fontName: FontName | number, effectName: EffectName | number, color1: number | string, color2?: number | string | null): Promise<this>;
   public searchTab(options?: UserMessageSearchTabOptions): Promise<{ messages: any[][]; total_results: number }>;
   public fetchProfile(userId: Snowflake, options?: FetchUserProfileOptions): Promise<UserProfile>;
-  public spoofDevice(device?: 'desktop' | 'android' | 'iphone' | 'mobile' | 'web' | 'ps5' | 'xbox' | 'vr'): this;
+  public spoofDevice(device?: DeviceName): this;
 }
 
 export class Options extends null {
@@ -1090,10 +1137,21 @@ export class Options extends null {
   public static defaultMakeCacheSettings: CacheWithLimitsOptions;
   public static defaultSweeperSettings: SweeperOptions;
   public static createDefault(): ClientOptions;
-  public static fetchClientProperties(): Promise<Record<string, unknown> | null>;
+  public static fetchClientProperties(releaseChannel?: string): Promise<Record<string, unknown> | null>;
   public static cacheWithLimits(settings?: CacheWithLimitsOptions): CacheFactory;
   public static cacheEverything(): CacheFactory;
 }
+
+export interface ClientPropertiesModule {
+  FALLBACK_WS_PROPERTIES: Record<string, unknown>;
+  applyToClientOptions(options: ClientOptions): void;
+  awaitLatest(releaseChannel?: string): Promise<Record<string, unknown> | null>;
+  ensureFetched(releaseChannel?: string): Promise<Record<string, unknown> | null>;
+  getLocalBuild(type: BuildType, channel?: string): BuildData | null;
+  createRuntimeProperties(overrides?: Record<string, unknown>): Record<string, unknown>;
+}
+
+export const ClientProperties: ClientPropertiesModule;
 
 export class ClientVoiceManager {
   private constructor(client: Client);
@@ -2840,21 +2898,6 @@ export class DeveloperManager extends BaseManager {
   public disableIntents(applicationId: Snowflake): Promise<Application>;
 }
 
-export interface QuestHeartbeatOptions {
-  applicationId?: string;
-  streamKey?: string;
-  terminal?: boolean;
-}
-
-export interface QuestVideoProgressOptions {
-  isAndroid?: boolean;
-}
-
-export interface QuestAutoCompleteOptions {
-  redeem?: boolean;
-  fetchExcludedQuests?: boolean;
-}
-
 export class QuestManager extends BaseManager {
   constructor(client: Client);
   public cache: Collection<string, Quest>;
@@ -3070,6 +3113,7 @@ export class Modal {
   public components: MessageActionRow<ModalActionRowComponent>[];
   public customId: string | null;
   public title: string | null;
+  public hasUnsupportedComponents: boolean;
   public readonly isMessage: false;
   public readonly guildId: Snowflake | null;
   public channelId: Snowflake;
@@ -3321,6 +3365,7 @@ export class RichPresenceAssets {
   public largeImageURL(options?: StaticImageURLOptions): string | null;
   public smallImageURL(options?: StaticImageURLOptions): string | null;
   public static parseImage(image: string): string | null;
+  public static isNestedExternalProxy(image: string): boolean;
   public toJSON(): unknown;
   public setLargeImage(image?: string): this;
   public setLargeText(text?: string): this;
@@ -4073,57 +4118,6 @@ export interface WidgetsResponse {
   widgets: WidgetData[];
 }
 
-export interface QuestEnrollOptions {
-  location?: number;
-  isTargeted?: boolean;
-  isAndroid?: boolean;
-}
-
-export type QuestTaskType =
-  | 'WATCH_VIDEO'
-  | 'WATCH_VIDEO_ON_MOBILE'
-  | 'PLAY_ON_DESKTOP'
-  | 'PLAY_ON_XBOX'
-  | 'PLAY_ON_PLAYSTATION'
-  | 'STREAM_ON_DESKTOP'
-  | 'PLAY_ACTIVITY'
-  | 'ACHIEVEMENT_IN_ACTIVITY';
-
-export interface QuestTaskConfig {
-  tasks?: Partial<Record<QuestTaskType, { target: number; type?: QuestTaskType; event_name?: string }>>;
-}
-
-export interface QuestUserStatus {
-  enrolled_at?: string;
-  completed_at?: string;
-  claimed_at?: string;
-  progress?: Partial<Record<QuestTaskType, { value: number; event_name?: string; updated_at?: string; completed_at?: string | null }>>;
-}
-
-export interface QuestConfig {
-  expires_at?: string;
-  messages?: {
-    quest_name?: string;
-  };
-  application?: {
-    id: string;
-    name: string;
-  };
-  task_config?: QuestTaskConfig;
-  task_config_v2?: QuestTaskConfig;
-  rewards_config?: {
-    platforms?: string[];
-  };
-}
-
-export interface QuestRawData {
-  id: string;
-  config: QuestConfig;
-  user_status?: QuestUserStatus;
-  traffic_metadata_raw?: string;
-  traffic_metadata_sealed?: string;
-}
-
 export class Quest {
   constructor(data: QuestRawData);
   public id: string;
@@ -4137,189 +4131,6 @@ export class Quest {
   public updateUserStatus(status: QuestUserStatus): void;
 }
 
-export interface QuestData {
-  quests?: QuestRawData[];
-}
-
-export interface OrbsData {
-  balance?: number;
-}
-
-export interface ApplicationData {
-  id: string;
-  name: string;
-  icon: string;
-  description: string;
-  executables: {
-    os: string;
-    name: string;
-    is_launcher: boolean;
-  }[];
-}
-
-export interface BackupAfkData {
-  name: string;
-  timeout: number;
-}
-
-export interface BackupWidgetData {
-  enabled: boolean;
-  channel?: string | null;
-}
-
-export interface BackupCommunityData {
-  enabled: boolean;
-  systemChannelFlags: number | null;
-  systemChannelId: Snowflake | null;
-  rulesChannelId: Snowflake | null;
-  publicUpdatesChannelId: Snowflake | null;
-  safetyAlertsChannelId: Snowflake | null;
-}
-
-export interface BackupChannelPermissionData {
-  roleName: string;
-  allow: string;
-  deny: string;
-}
-
-export interface BackupBaseChannelData {
-  oldId?: string;
-  type: keyof typeof ChannelTypes;
-  name: string;
-  parent?: string | null;
-  permissions: BackupChannelPermissionData[];
-}
-
-export interface BackupMessageData {
-  oldId?: string;
-  userId?: string;
-  username: string;
-  avatar?: string;
-  content?: string;
-  embeds?: MessageEmbed[];
-  components?: MessageActionRow[];
-  files?: Record<string, unknown>;
-  pinned?: boolean;
-  sentAt: string;
-}
-
-export interface BackupThreadChannelData {
-  id?: string;
-  type: keyof typeof ChannelTypes;
-  name: string;
-  archived: boolean;
-  autoArchiveDuration: ThreadAutoArchiveDuration;
-  locked: boolean;
-  rateLimitPerUser: number;
-  messages: BackupMessageData[];
-}
-
-export interface BackupTextChannelData extends BackupBaseChannelData {
-  nsfw: boolean;
-  topic?: string;
-  rateLimitPerUser?: number;
-  isNews: boolean;
-  messages: BackupMessageData[];
-  threads: BackupThreadChannelData[];
-}
-
-export interface BackupVoiceChannelData extends BackupBaseChannelData {
-  bitrate: number;
-  userLimit: number;
-}
-
-export interface BackupCategoryData {
-  name: string;
-  permissions: BackupChannelPermissionData[];
-  children: Array<BackupTextChannelData | BackupVoiceChannelData>;
-}
-
-export interface BackupChannelsData {
-  categories: BackupCategoryData[];
-  others: Array<BackupTextChannelData | BackupVoiceChannelData>;
-}
-
-export interface BackupRoleData {
-  oldId: string;
-  name: string;
-  color: string;
-  icon?: string | null;
-  hoist: boolean;
-  permissions: string;
-  mentionable: boolean;
-  position: number;
-  isEveryone: boolean;
-}
-
-export interface BackupBanData {
-  id: Snowflake;
-  reason: string;
-}
-
-export interface BackupEmojiData {
-  name: string;
-  url?: string;
-  base64?: string;
-}
-
-export interface BackupMemberData {
-  userId: string;
-  username: string;
-  discriminator: string;
-  avatarUrl: string | null;
-  joinedTimestamp: number | null;
-  roles: string[];
-  bot: boolean;
-}
-
-export interface BackupData {
-  name: string;
-  iconURL?: string;
-  iconBase64?: string;
-  verificationLevel: VerificationLevel;
-  explicitContentFilter: ExplicitContentFilterLevel;
-  defaultMessageNotifications: DefaultMessageNotificationLevel | number;
-  afk?: BackupAfkData | null;
-  widget: BackupWidgetData;
-  community?: BackupCommunityData;
-  splashURL?: string;
-  splashBase64?: string;
-  bannerURL?: string;
-  bannerBase64?: string;
-  channels: BackupChannelsData;
-  roles: BackupRoleData[];
-  bans: BackupBanData[];
-  emojis: BackupEmojiData[];
-  members: BackupMemberData[];
-  createdTimestamp: number;
-  guildID: string;
-  id: Snowflake;
-}
-
-export interface BackupInfo {
-  id: string;
-  size: number;
-  data: BackupData;
-}
-
-export interface BackupCreateOptions {
-  backupId?: string;
-  backupID?: string;
-  maxMessagesPerChannel?: number;
-  jsonSave?: boolean;
-  jsonBeautify?: boolean;
-  doNotBackup?: string[];
-  backupMembers?: boolean;
-  saveImages?: string;
-}
-
-export interface BackupLoadOptions {
-  clearGuildBeforeRestore?: boolean;
-  maxMessagesPerChannel?: number;
-  allowedMentions?: MessageMentionOptions;
-  doNotBackup?: string[];
-}
-
 export class BackupCacheManager {
   public constructor(manager: BackupManager);
   public create(guildId: Snowflake, options?: BackupCreateOptions): Promise<BackupData>;
@@ -4328,6 +4139,7 @@ export class BackupCacheManager {
   public load(guildId: Snowflake, backupId: string, options?: BackupLoadOptions): Promise<BackupData>;
   public get(backupId: string): BackupInfo | undefined;
   public list(): string[];
+  public set(backupId: string, data: BackupData): string;
 }
 
 export class BackupManager extends BaseManager {
@@ -4394,7 +4206,7 @@ export class User extends PartialTextBasedChannel(Base) {
   public readonly nitro: boolean;
   public primaryGuild: UserPrimaryGuild | null;
   /** @deprecated Use {@link User.primaryGuild} instead */
-  public clan: PrimaryGuild | null;
+  public clan: UserPrimaryGuild | null;
   public avatarURL(options?: ImageURLOptions): string | null;
   public avatarDecorationURL(): string | null;
   public bannerURL(options?: ImageURLOptions): string | null;
@@ -5712,7 +5524,7 @@ export interface ActivityOptions {
   shardId?: number | readonly number[];
 }
 
-export type ActivityPlatform = 'desktop' | 'samsung' | 'xbox' | 'ios' | 'android' | 'embedded' | 'ps4' | 'ps5' | 'meta_quest';
+export type ActivityPlatform = 'desktop' | 'samsung' | 'xbox' | 'ios' | 'android' | 'embedded' | 'ps4' | 'ps5' | 'meta_quest' | 'crunchyroll' | (string & {});
 
 export type ActivityType = keyof typeof ActivityTypes;
 
@@ -6620,6 +6432,25 @@ export interface ClientEvents extends BaseClientEvents {
   messagePollVoteRemove: [pollAnswer: PollAnswer, userId: Snowflake];
   guildJoinRequestCreate: [joinRequest: GuildJoinRequest];
   guildJoinRequestDelete: [joinRequest: GuildJoinRequest];
+  authSessionChange: [data: any];
+  contentInventoryInboxStale: [data: any];
+  conversationSummaryUpdate: [data: any];
+  embeddedActivityUpdate: [data: any];
+  friendSuggestionCreate: [data: any];
+  friendSuggestionDelete: [data: any];
+  guildApplicationCommandIndexUpdate: [data: any];
+  guildSoundboardSoundsUpdate: [data: any];
+  guildSoundboardSoundCreate: [data: any];
+  guildSoundboardSoundDelete: [data: any];
+  guildSoundboardSoundUpdate: [data: any];
+  messageAck: [data: any];
+  notificationCenterItemCreate: [data: any];
+  passiveUpdateV2: [data: any];
+  recentMentionDelete: [data: any];
+  sessionsReplace: [data: any[]];
+  soundboardSounds: [data: any];
+  userConnectionsUpdate: [data: any];
+  guildMemberSpeaking: [member: GuildMember, speaking: Readonly<Speaking>];
 }
 
 export interface ClientFetchInviteOptions {
@@ -6649,17 +6480,80 @@ export interface ClientOptions {
   retryLimit?: number;
   failIfNotExists?: boolean;
   presence?: PresenceData;
+  /**
+   * `Sequential` (default) waits for rate limits (`retry_after`).
+   * `Burst` never waits for rate limits: a 429 rejects with a RateLimitError and the caller continues.
+   * Backup pacing (`backups.interval`) applies in both modes.
+   */
+  apiRequestMethod?: APIRequestMethod;
+  backups?: ClientBackupOptions;
+  warnDuplicateActivities?: boolean;
+  externalAssetCacheLifetime?: number;
   waitGuildTimeout?: number;
   sweepers?: SweeperOptions;
+  /**
+   * URL de proxy pour TOUTES les connexions du client (gateway WebSocket + REST).
+   * Schémas : `http(s)://[user:pass@]host:port` ou `socks(4|5)://[user:pass@]host:port`.
+   * Prioritaire sur `ws.agent` / `http.agent`.
+   */
+  proxy?: string;
   ws?: WebSocketOptions;
   http?: HTTPOptions;
   rejectOnRateLimit?: string[] | ((data: RateLimitData) => boolean | Promise<boolean>);
   TOTPKey?: string;
   questVoiceChannelId?: Snowflake | null;
+  /**
+   * Fetch the latest build properties on `login()` and save them in a local file. Default `false`.
+   */
+  secure?: boolean;
+  /** Reconnect with the new build, keeping the cache, as soon as Discord releases one. Default `false`. */
+  buildRestart?: boolean;
+  /** @deprecated Use {@link ClientOptions.secure} instead. */
   getLastProperties?: boolean;
   debugMessageEdit?: boolean;
-  device?: 'desktop' | 'android' | 'iphone' | 'mobile' | 'web' | 'ps5' | 'xbox' | 'vr';
+  /** Browser or application to appear as, same as the second parameter of {@link Client.login}. Default `desktop`. */
+  device?: DeviceName;
+  /** @deprecated Use {@link ClientOptions.device} instead. */
+  browser?: DeviceName | null;
 }
+
+export type DeviceKey =
+  | 'chrome'
+  | 'web'
+  | 'firefox'
+  | 'safari'
+  | 'opera'
+  | 'desktop'
+  | 'application'
+  | 'app'
+  | 'android'
+  | 'mobile'
+  | 'ios'
+  | 'iphone'
+  | 'ps5'
+  | 'xbox'
+  | 'vr';
+
+/** Case-insensitive at runtime. */
+export type DeviceName = DeviceKey | Capitalize<DeviceKey>;
+
+export type BuildType = 'web' | 'desktop';
+
+export interface BuildData {
+  type: BuildType;
+  release_channel: string;
+  build_number: number;
+  build_hash: string | null;
+  browser_version?: string | null;
+  version?: string | null;
+  electron_version?: string | null;
+  chrome_version?: string | null;
+  native_build_number?: number | null;
+  updated_at: string;
+}
+
+/** Fetches the latest build number and saves it in the local file (`.djs-selfbot-v13.json`). */
+export function getBuildNumber(type: BuildType): Promise<number>;
 
 export type ClientPresenceStatus = 'online' | 'idle' | 'dnd';
 

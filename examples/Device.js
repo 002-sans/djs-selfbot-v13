@@ -3,8 +3,8 @@
 // which affects how Discord displays your online status (desktop, mobile, web, etc.).
 //
 // Available device values:
-//   'desktop'  - Discord Client on Linux (default)
-//   'web'      - Discord Web
+//   'desktop'  - Discord Client on Windows (default)
+//   'web'      - Chrome (see Browser.js for the other browsers)
 //   'mobile'   - Discord Android
 //   'android'  - Discord Android
 //   'iphone'   - Discord iOS

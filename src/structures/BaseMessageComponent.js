@@ -109,7 +109,7 @@ class BaseMessageComponent {
       }
       case MessageComponentTypes.SECTION: {
         const SectionComponent = require('./SectionComponent');
-        component = data instanceof SectionComponent ? data : new SectionComponent(data);
+        component = data instanceof SectionComponent ? data : new SectionComponent(data, client);
         break;
       }
       case MessageComponentTypes.TEXT_DISPLAY: {
@@ -139,7 +139,7 @@ class BaseMessageComponent {
       }
       case MessageComponentTypes.CONTAINER: {
         const ContainerComponent = require('./ContainerComponent');
-        component = data instanceof ContainerComponent ? data : new ContainerComponent(data);
+        component = data instanceof ContainerComponent ? data : new ContainerComponent(data, client);
         break;
       }
       default:
@@ -169,7 +169,7 @@ class BaseMessageComponent {
       case MessageComponentTypes.ACTION_ROW:
         return component.components;
       case MessageComponentTypes.SECTION:
-        return [...component.components, component.accessory];
+        return component.accessory ? [...component.components, component.accessory] : [...component.components];
       case MessageComponentTypes.CONTAINER:
         return component.components.flatMap(BaseMessageComponent.extractInteractiveComponents);
       default:

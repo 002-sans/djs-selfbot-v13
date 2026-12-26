@@ -1,3 +1,4 @@
 node_modules/
+.djs-selfbot-v13.json
 bun.lock
 package-lock.json

@@ -28,7 +28,7 @@ class BackupCacheManager {
 
   /**
    * The client that instantiated this manager
-   * @type {Client}
+   * @type {import('../client/Client')}
    */
   get client() {
     return this._manager.client;
@@ -36,8 +36,8 @@ class BackupCacheManager {
 
   /**
    * Resolve a guild from an ID
-   * @param {Snowflake} guildId Guild ID
-   * @returns {Guild}
+   * @param {import('../util/SnowflakeUtil').Snowflake} guildId Guild ID
+   * @returns {import('../structures/Guild').Guild}
    * @private
    */
   _resolveGuild(guildId) {
@@ -50,7 +50,7 @@ class BackupCacheManager {
 
   /**
    * Create a backup from a guild and store it in cache
-   * @param {Snowflake} guildId Guild ID to backup
+   * @param {import('../util/SnowflakeUtil').Snowflake} guildId Guild ID to backup
    * @param {Object} [options] Backup creation options
    * @returns {Promise<Object>} Backup data
    */
@@ -79,7 +79,7 @@ class BackupCacheManager {
 
   /**
    * Load a cached backup into a guild
-   * @param {Snowflake} guildId Target guild ID
+   * @param {import('../util/SnowflakeUtil').Snowflake} guildId Target guild ID
    * @param {string} backupId Backup ID
    * @param {Object} [options] Load options
    * @returns {Promise<Object>} Restored backup data
@@ -119,6 +119,21 @@ class BackupCacheManager {
    */
   list() {
     return [...this._storage.keys()];
+  }
+
+  /**
+   * Store backup data in the in-memory cache (e.g. after reading from disk).
+   * @param {string} backupId Backup ID (filename without `.json`)
+   * @param {Object} data Parsed backup JSON
+   * @returns {string} The backup id stored
+   */
+  set(backupId, data) {
+    if (!data || typeof data !== 'object') throw new TypeError('Invalid backup data');
+    const id = String(backupId ?? data.id ?? '').trim();
+    if (!id) throw new Error('Backup id is required');
+    const normalized = { ...data, id };
+    this._storage.set(id, normalized);
+    return id;
   }
 }
 

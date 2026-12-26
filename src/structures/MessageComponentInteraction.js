@@ -1,5 +1,6 @@
 'use strict';
 
+const BaseMessageComponent = require('./BaseMessageComponent');
 const Interaction = require('./Interaction');
 const InteractionWebhook = require('./InteractionWebhook');
 const InteractionResponses = require('./interfaces/InteractionResponses');
@@ -77,7 +78,7 @@ class MessageComponentInteraction extends Interaction {
    */
   get component() {
     return this.message.components
-      .flatMap(row => row.components)
+      .flatMap(component => BaseMessageComponent.extractInteractiveComponents(component))
       .find(component => (component.customId ?? component.custom_id) === this.customId);
   }
 

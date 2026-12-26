@@ -23,6 +23,16 @@ const Intents = require('./Intents');
  */
 
 /**
+ * Backup pacing, applied in both `Sequential` and `Burst` (categories are created one at a time).
+ * @typedef {Object} ClientBackupOptions
+ * @property {number} [interval=2000] Milliseconds to wait between each batch of channel creations
+ * @property {number} [channels=2] Number of channels created per batch (categories are excluded)
+ * @property {number} [createChannels=8] Batch size when `maxMessagesPerChannel <= 0` (structure-only create)
+ * @property {number} [createInterval=0] Pause between batches for structure-only create
+ * @property {number} [clearChannels] Channel deletes per batch in clearGuild (no pause between batches)
+ */
+
+/**
  * @typedef {Function} CacheFactory
  * @param {Function} manager The manager class the cache is being requested from.
  * @param {Function} holds The class that the cache will hold.
@@ -96,9 +106,24 @@ const Intents = require('./Intents');
  * (Infinity for an indefinite amount of retries)
  * @property {boolean} [failIfNotExists=true] Default value for {@link ReplyMessageOptions#failIfNotExists}
  * @property {PresenceData} [presence={ status: 'online', since: 0, activities: [], afk: false }] Presence data to use upon login
+ * @property {ClientBackupOptions} [backups] Pacing for backup create/load (any `apiRequestMethod`)
+ * @property {string} [apiRequestMethod='Sequential'] How REST requests are dispatched:
+ * * `Sequential` - one request at a time per route, waits for rate limits (`retry_after`)
+ * * `Burst` - never waits for rate limits: requests go out even when the route is limited, and a 429 rejects
+ * with a {@link RateLimitError} instead of sleeping. Backup pacing (`backups.interval`) is still respected.
+ * <warn>`Burst` counts every 429 towards Discord's invalid request limit (10 000 per 10 minutes per IP)</warn>
+ * @property {boolean} [warnDuplicateActivities=false] Emit a warning when multiple activities in one presence update share the same `application_id`
+ * @property {number} [externalAssetCacheLifetime=21600000] Lifetime in milliseconds for {@link RichPresence.getExternal} result cache (default 6 hours)
  * @property {number} [waitGuildTimeout=15_000] Time in milliseconds that Clients with the GUILDS intent should wait for
  * missing guilds to be received before starting the bot. If not specified, the default is 15 seconds.
  * @property {SweeperOptions} [sweepers={}] Options for cache sweeping
+ * @property {DeviceName} [device='desktop'] Browser or application to appear as, for both the REST requests and the
+ * WebSocket. Same as the second parameter of {@link Client#login}
+ * @property {boolean} [secure=false] Fetch the latest build properties (build number, version...) on `login()`, and save
+ * them in a local file. If it fails, the last known ones are used
+ * @property {boolean} [buildRestart=false] Check for a new Discord build every 5 minutes and reconnect with it as soon as
+ * one is available, keeping the cache. Also fetches the latest build on `login()`.
+ * <warn>Active voice connections and streams may be interrupted</warn>
  * @property {WebsocketOptions} [ws] Options for the WebSocket
  * @property {HTTPOptions} [http] HTTP options
  */
@@ -158,11 +183,16 @@ const Intents = require('./Intents');
  */
 class Options extends null {
   /**
-   * Fetches the latest Discord client properties and updates cached defaults.
+   * Fetches the latest Discord desktop properties and saves them in the local file.
+   * Does not run on login unless {@link ClientOptions#secure} is set.
+   * @param {string} [releaseChannel='stable'] `stable`, `ptb`, `canary`, etc.
    * @returns {Promise<?Object>}
+   * @example
+   * const props = await Options.fetchClientProperties('stable');
+   * const client = new Client({ ws: { properties: { release_channel: 'stable', ...props } } });
    */
-  static fetchClientProperties() {
-    return ClientProperties.awaitLatest();
+  static fetchClientProperties(releaseChannel = 'stable') {
+    return ClientProperties.awaitLatest(releaseChannel);
   }
 
   /**
@@ -172,7 +202,8 @@ class Options extends null {
   static createDefault() {
     return {
       device: 'desktop',
-      getLastProperties: false,
+      secure: false,
+      buildRestart: false,
       DMChannelVoiceStatusSync: 0,
       captchaRetryLimit: 3,
       captchaSolver: () => {
@@ -200,6 +231,13 @@ class Options extends null {
       restTimeOffset: 500,
       restSweepInterval: 60,
       failIfNotExists: true,
+      backups: {
+        interval: 2_000,
+        channels: 2,
+      },
+      apiRequestMethod: 'Sequential',
+      warnDuplicateActivities: false,
+      externalAssetCacheLifetime: 6 * 60 * 60 * 1000,
       presence: { status: 'online', since: 0, activities: [], afk: true },
       sweepers: {},
       ws: {
@@ -209,7 +247,7 @@ class Options extends null {
           browser: 'Discord Client',
           release_channel: 'stable',
           client_version: ClientProperties.FALLBACK_WS_PROPERTIES.client_version,
-          os_version: '10',
+          os_version: ClientProperties.FALLBACK_WS_PROPERTIES.os_version,
           os_arch: 'x64',
           app_arch: 'x64',
           system_locale: 'en-US',
@@ -229,6 +267,7 @@ class Options extends null {
         version: 9,
         agent: {},
       },
+      proxy: null,
       http: {
         agent: {},
         headers: {

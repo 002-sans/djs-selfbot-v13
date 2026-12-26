@@ -1,9 +1,11 @@
 'use strict';
 
 const { randomUUID } = require('node:crypto');
-const { request } = require('undici');
+const { getLocalBuild, refresh } = require('./BuildProperties');
 const { UserAgent } = require('./Constants');
+const { APPLICATIONS, BROWSERS, resolveDevice } = require('./DeviceProfiles');
 
+// Used until a more recent build is saved in the local file
 const FALLBACK_WS_PROPERTIES = {
   os: 'Windows',
   browser: 'Discord Client',
@@ -17,127 +19,54 @@ const FALLBACK_WS_PROPERTIES = {
   browser_user_agent: UserAgent,
   browser_version: '37.6.0',
   os_sdk_version: '19045',
-  client_build_number: 539_951,
+  client_build_number: 698_700,
   native_build_number: 81_687,
   client_event_source: null,
   client_app_state: 'focused',
 };
 
-const RELEASE_CHANNEL_HOSTS = {
-  stable: 'discord.com',
-  ptb: 'ptb.discord.com',
-  canary: 'canary.discord.com',
-  development: 'canary.discord.com',
-};
+// Properties only sent by the Discord application, never by a browser
+const DESKTOP_ONLY_PROPERTIES = ['client_version', 'os_arch', 'app_arch', 'os_sdk_version', 'native_build_number'];
 
-let cachedProperties = null;
-let fetchPromise = null;
+// Desktop properties put aside while a browser is used
+const kDesktopProperties = Symbol('desktopProperties');
 
-function getReleaseHost(releaseChannel = 'stable') {
-  return RELEASE_CHANNEL_HOSTS[releaseChannel] ?? RELEASE_CHANNEL_HOSTS.stable;
+/**
+ * Returns the type of build (`web` or `desktop`) used by a device.
+ * @param {string} device Name of the device
+ * @returns {string}
+ * @private
+ */
+function getBuildType(device) {
+  return Object.hasOwn(BROWSERS, resolveDevice(device)) ? 'web' : 'desktop';
 }
 
-function patchDesktopUserAgent(userAgent, clientVersion) {
-  return userAgent.replace(/discord\/[\d.]+/i, `discord/${clientVersion}`);
+// The local file may be older than the package
+function getUsableBuild(type, channel) {
+  const build = getLocalBuild(type, channel);
+  return build && build.build_number >= FALLBACK_WS_PROPERTIES.client_build_number ? build : null;
 }
 
-function hostVersionToClientVersion(hostVersion) {
-  if (!Array.isArray(hostVersion) || hostVersion.length < 3) return null;
-  return `${hostVersion[0]}.${hostVersion[1]}.${hostVersion[2]}`;
-}
-
-async function fetchClientBuildNumber(releaseChannel = 'stable') {
-  try {
-    const host = getReleaseHost(releaseChannel);
-    const response = await request(`https://${host}/app`, {
-      headers: { 'User-Agent': UserAgent },
-    });
-    const html = await response.body.text();
-
-    const scriptMatches = [
-      ...html.matchAll(/\/assets\/web\.([a-f0-9]+)\.js/g),
-      ...html.matchAll(/<script[^>]*src="([^"]+)"/g),
-    ].map(match => match[1] || match[0]);
-
-    const prioritizedScripts = Array.from(new Set(scriptMatches));
-
-    for (const script of prioritizedScripts) {
-      const scriptUrl = script.startsWith('http')
-        ? script
-        : `https://${host}${script.startsWith('/') ? '' : '/'}${script}`;
-
-      try {
-        const assetResponse = await request(scriptUrl, {
-          headers: { 'User-Agent': UserAgent },
-        });
-        const source = await assetResponse.body.text();
-        const match =
-          source.match(/buildNumber["\s:]+["\s]*(\d{5,7})/i) ||
-          source.match(/Build Number: (\d+)/i) ||
-          source.match(/build_number["\s:]+["\s]*(\d{5,7})/i) ||
-          source.match(/client_build_number["\s:]+["\s]*(\d{5,7})/i);
-
-        if (match) return Number(match[1]);
-      } catch {
-        continue;
-      }
-    }
-  } catch {
-    // Ignore network errors and fallback
+function getDesktopProperties(build) {
+  const properties = {
+    client_build_number: build?.build_number ?? FALLBACK_WS_PROPERTIES.client_build_number,
+    client_version: FALLBACK_WS_PROPERTIES.client_version,
+    native_build_number: FALLBACK_WS_PROPERTIES.native_build_number,
+    browser_user_agent: FALLBACK_WS_PROPERTIES.browser_user_agent,
+    browser_version: FALLBACK_WS_PROPERTIES.browser_version,
+  };
+  // All or nothing: the versions in the User-Agent must belong to the same application
+  if (build?.version && build.electron_version && build.chrome_version) {
+    properties.client_version = build.version;
+    properties.native_build_number = build.native_build_number;
+    properties.browser_user_agent = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) discord/${build.version} Chrome/${build.chrome_version} Electron/${build.electron_version} Safari/537.36`;
+    properties.browser_version = build.electron_version;
   }
-
-  return FALLBACK_WS_PROPERTIES.client_build_number;
-}
-
-async function fetchDesktopManifest(releaseChannel = 'stable') {
-  const installId = randomUUID();
-  const response = await request(
-    `https://updates.discord.com/distributions/app/manifests/latest?channel=${releaseChannel}&platform=win&arch=x64&install_id=${installId}`,
-    {
-      headers: {
-        'User-Agent': `Discord/${FALLBACK_WS_PROPERTIES.client_version}`,
-      },
-    },
-  );
-
-  const manifest = JSON.parse(await response.body.text());
-  const clientVersion = hostVersionToClientVersion(manifest.full?.host_version);
-
-  if (!clientVersion) throw new Error('CLIENT_VERSION_NOT_FOUND');
-
-  return {
-    client_version: clientVersion,
-    native_build_number:
-      typeof manifest.metadata_version === 'number' ? manifest.metadata_version : null,
-  };
-}
-
-async function fetchLatest(releaseChannel = 'stable') {
-  const [clientBuildNumber, desktopManifest] = await Promise.all([
-    fetchClientBuildNumber(releaseChannel),
-    fetchDesktopManifest(releaseChannel),
-  ]);
-
-  return {
-    client_build_number: clientBuildNumber,
-    client_version: desktopManifest.client_version,
-    native_build_number: desktopManifest.native_build_number,
-    browser_user_agent: patchDesktopUserAgent(UserAgent, desktopManifest.client_version),
-  };
+  return properties;
 }
 
 function applyCached(properties, releaseChannel = properties.release_channel ?? 'stable') {
-  const latest = cachedProperties ?? FALLBACK_WS_PROPERTIES;
-
-  properties.client_build_number = latest.client_build_number ?? FALLBACK_WS_PROPERTIES.client_build_number;
-  properties.client_version = latest.client_version ?? FALLBACK_WS_PROPERTIES.client_version;
-  properties.native_build_number = latest.native_build_number ?? FALLBACK_WS_PROPERTIES.native_build_number;
-
-  if (latest.browser_user_agent) {
-    properties.browser_user_agent = latest.browser_user_agent;
-    const browserVersion = latest.browser_user_agent.match(/Chrome\/([\d.]+)/)?.[1];
-    if (browserVersion) properties.browser_version = browserVersion;
-  }
+  Object.assign(properties, getDesktopProperties(getUsableBuild('desktop', releaseChannel)));
 }
 
 function createRuntimeProperties(baseProperties = {}) {
@@ -152,68 +81,118 @@ function createRuntimeProperties(baseProperties = {}) {
   return properties;
 }
 
-function ensureFetched(releaseChannel = 'stable') {
-  fetchPromise ??= fetchLatest(releaseChannel)
-    .then(properties => {
-      cachedProperties = properties;
-      return properties;
-    })
-    .catch(() => null);
-
-  return fetchPromise;
+/**
+ * Fetches the latest desktop properties and saves them in the local file.
+ * @param {string} [releaseChannel='stable'] Release channel
+ * @returns {Promise<Object>}
+ * @private
+ */
+async function fetchLatest(releaseChannel = 'stable') {
+  return getDesktopProperties(await refresh('desktop', releaseChannel));
 }
 
-async function awaitLatest(releaseChannel = 'stable') {
-  if (cachedProperties) return cachedProperties;
+function awaitLatest(releaseChannel = 'stable') {
+  return fetchLatest(releaseChannel).catch(() => null);
+}
 
-  await ensureFetched(releaseChannel);
-  if (cachedProperties) return cachedProperties;
+function applyBrowser(options, browser, releaseChannel) {
+  const { ws, http } = options;
+  const build = getUsableBuild('web', releaseChannel);
+  const profile = BROWSERS[browser](build?.browser_version);
 
-  try {
-    const properties = await fetchLatest(releaseChannel);
-    cachedProperties = properties;
-    return properties;
-  } catch {
-    return null;
+  options[kDesktopProperties] ??= { ...ws.properties };
+
+  // Same keys, in the same order, as the web client
+  const properties = {
+    os: profile.os,
+    browser: profile.browser,
+    device: '',
+    system_locale: ws.properties.system_locale,
+    has_client_mods: false,
+    browser_user_agent: profile.userAgent,
+    browser_version: profile.browserVersion,
+    os_version: profile.osVersion,
+    referrer: '',
+    referring_domain: '',
+    referrer_current: '',
+    referring_domain_current: '',
+  };
+  for (const [key, value] of Object.entries(ws.properties)) {
+    if (!(key in properties) && !DESKTOP_ONLY_PROPERTIES.includes(key)) properties[key] = value;
   }
+  properties.client_build_number = build?.build_number ?? FALLBACK_WS_PROPERTIES.client_build_number;
+
+  ws.properties = properties;
+  http.headers['User-Agent'] = profile.userAgent;
 }
 
-const SPOOF_DEVICES = {
-  web: { os: 'Other', browser: 'Discord Web' },
-  mobile: { os: 'Android', browser: 'Discord Android' },
-  android: { os: 'Android', browser: 'Discord Android' },
-  iphone: { os: 'iOS', browser: 'Discord iOS' },
-  ios: { os: 'iOS', browser: 'Discord iOS' },
-  desktop: { os: 'Linux', browser: 'Discord Client' },
-  ps5: { os: 'Windows', browser: 'Discord Embedded', device: 'Discord Embedded' },
-  xbox: { os: 'Windows', browser: 'Discord Embedded', device: 'Discord Embedded' },
-  vr: { os: 'Android', browser: 'Discord VR', device: 'Discord VR' },
-};
+function applyApplication(options, application, releaseChannel) {
+  const { ws, http } = options;
 
+  // Leaving a browser: bring the desktop properties back
+  if (options[kDesktopProperties]) {
+    ws.properties = options[kDesktopProperties];
+    delete options[kDesktopProperties];
+  }
+
+  const { properties } = ws;
+  applyCached(properties, releaseChannel);
+  Object.assign(properties, APPLICATIONS[application]);
+  if (application === 'desktop') {
+    delete properties.device;
+  } else {
+    properties.device = properties.browser;
+  }
+  http.headers['User-Agent'] = properties.browser_user_agent;
+}
+
+/**
+ * Updates the client properties and the User-Agent according to `options.device` and the last known build.
+ * @param {ClientOptions} options Options of the client
+ * @private
+ */
 function applyToClientOptions(options) {
-  const releaseChannel = options.ws?.properties?.release_channel ?? 'stable';
+  const device = resolveDevice(options.device ?? 'desktop');
+  const releaseChannel = options.ws.properties.release_channel ?? 'stable';
 
-  if (options.ws?.properties) {
-    applyCached(options.ws.properties, releaseChannel);
+  if (Object.hasOwn(BROWSERS, device)) applyBrowser(options, device, releaseChannel);
+  else applyApplication(options, device, releaseChannel);
 
-    options.ws.properties.client_launch_id = randomUUID();
-    options.ws.properties.launch_signature = randomUUID();
-    options.ws.properties.client_heartbeat_session_id = randomUUID();
+  options.ws.properties.client_launch_id = randomUUID();
+  options.ws.properties.launch_signature = randomUUID();
+  options.ws.properties.client_heartbeat_session_id = randomUUID();
+}
 
-    const deviceKey = typeof options.device === 'string' ? options.device.toLowerCase() : 'desktop';
-    const info = SPOOF_DEVICES[deviceKey] ?? SPOOF_DEVICES.desktop;
+function isNewerVersion(version, current) {
+  return version.localeCompare(current, 'en', { numeric: true }) > 0;
+}
 
-    options.ws.properties.os = info.os;
-    options.ws.properties.browser = info.browser;
-    options.ws.properties.device = info.device ?? info.browser;
-  }
+/**
+ * Whether a more recent build than the one used by the client is known.
+ * @param {ClientOptions} options Options of the client
+ * @returns {boolean}
+ * @private
+ */
+function isOutdated(options) {
+  const { properties } = options.ws;
+  const type = getBuildType(options.device);
+  const build = getUsableBuild(type, properties.release_channel ?? 'stable');
+  if (!build) return false;
+  if (build.build_number > properties.client_build_number) return true;
+  return type === 'desktop' && isNewerVersion(getDesktopProperties(build).client_version, properties.client_version);
+}
 
-  const clientVersion = options.ws?.properties?.client_version ?? FALLBACK_WS_PROPERTIES.client_version;
-  const browserUserAgent = options.ws?.properties?.browser_user_agent ?? patchDesktopUserAgent(UserAgent, clientVersion);
-
-  if (options.http?.headers) {
-    options.http.headers['User-Agent'] = browserUserAgent;
-  }
+/**
+ * Headers sent when opening a WebSocket, matching the ones of the REST requests.
+ * @param {ClientOptions} options Options of the client
+ * @returns {Object}
+ * @private
+ */
+function getWebSocketHeaders(options) {
+  return {
+    Origin: 'https://discord.com',
+    'User-Agent': options.http.headers['User-Agent'] ?? UserAgent,
+  };
 }
 
 module.exports = {
@@ -222,6 +201,10 @@ module.exports = {
   applyToClientOptions,
   awaitLatest,
   createRuntimeProperties,
-  ensureFetched,
+  ensureFetched: awaitLatest,
   fetchLatest,
+  getBuildType,
+  getLocalBuild,
+  getWebSocketHeaders,
+  isOutdated,
 };

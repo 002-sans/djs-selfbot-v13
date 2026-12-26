@@ -9,7 +9,7 @@ const MaxBitratePerTier = {
   TIER_3: 384_000,
 };
 
-/*
+/**
  * @param {string} url
  * @returns {Promise<Buffer>}
  */
@@ -18,9 +18,9 @@ async function fetchBuffer(url) {
   return Buffer.from(await response.arrayBuffer());
 }
 
-/*
+/**
  * Gets the permissions for a channel
- * @param {GuildChannel} channel
+ * @param {import('../../structures/GuildChannel')} channel
  * @returns {Object[]}
  */
 function fetchChannelPermissions(channel) {
@@ -42,9 +42,9 @@ function fetchChannelPermissions(channel) {
   return permissions;
 }
 
-/*
+/**
  * Fetches voice channel data for backup
- * @param {GuildChannel} channel
+ * @param {import('../../structures/GuildChannel')} channel
  * @returns {Promise<Object>}
  */
 async function fetchVoiceChannelData(channel) {
@@ -58,15 +58,18 @@ async function fetchVoiceChannelData(channel) {
   };
 }
 
-/*
+/**
  * Fetches messages from a channel
- * @param {TextBasedChannel} channel
+ * @param {import('../../structures/interfaces/TextBasedChannel')} channel
  * @param {Object} options
  * @returns {Promise<Object[]>}
  */
 async function fetchChannelMessages(channel, options) {
+  const maxRaw = Number(options.maxMessagesPerChannel);
+  const maxMessages = Number.isNaN(maxRaw) ? 10 : maxRaw;
+  if (maxMessages <= 0) return [];
+
   const messages = [];
-  const maxMessages = Number.isNaN(options.maxMessagesPerChannel) ? 10 : options.maxMessagesPerChannel;
   const fetchOptions = { limit: 100 };
   let lastMessageId;
   const imageRegex = /\.(png|jpg|jpeg|jpe|jif|jfif|jfi)$/i;
@@ -116,9 +119,9 @@ async function fetchChannelMessages(channel, options) {
   return messages;
 }
 
-/*
+/**
  * Fetches text channel data for backup
- * @param {GuildChannel} channel
+ * @param {import('../../structures/GuildChannel')} channel
  * @param {Object} options
  * @returns {Promise<Object>}
  */
@@ -135,6 +138,7 @@ async function fetchTextChannelData(channel, options) {
     isNews: channel.type === 'GUILD_NEWS',
     rulesChannel: channel.guild.rulesChannelId === channel.id,
     publicUpdatesChannel: channel.guild.publicUpdatesChannelId === channel.id,
+    safetyAlertsChannel: channel.guild.safetyAlertsChannelId === channel.id,
     threads: [],
   };
 
@@ -171,11 +175,11 @@ async function fetchTextChannelData(channel, options) {
   return channelData;
 }
 
-/*
+/**
  * Creates a category for the guild
  * @param {Object} categoryData
- * @param {Guild} guild
- * @returns {Promise<GuildChannel>}
+ * @param {import('../../structures/Guild').Guild} guild
+ * @returns {Promise<import('../../structures/GuildChannel')>}
  */
 async function loadCategory(categoryData, guild) {
   const category = await guild.channels.create(categoryData.name, { type: 'GUILD_CATEGORY' });
@@ -196,15 +200,16 @@ async function loadCategory(categoryData, guild) {
   return category;
 }
 
-/*
+/**
  * Create a channel and returns it
  * @param {Object} channelData
- * @param {Guild} guild
- * @param {GuildChannel|null} category
+ * @param {import('../../structures/Guild').Guild} guild
+ * @param {import('../../structures/GuildChannel')|null} category
  * @param {Object} options
- * @returns {Promise<GuildChannel|undefined>}
+ * @returns {Promise<import('../../structures/GuildChannel')|undefined>}
  */
-async function loadChannel(channelData, guild, category, options) {
+async function loadChannel(channelData, guild, category, options = {}) {
+  const deferCommunityLink = Boolean(options.deferCommunityLink);
   const loadMessages = async (channel, messages, previousWebhook) => {
     const webhook =
       previousWebhook ||
@@ -266,23 +271,25 @@ async function loadChannel(channelData, guild, category, options) {
 
   const channel = await guild.channels.create(channelData.name, createOptions);
 
-  if (channelData.rulesChannel) {
-    try {
-      const oldRules = guild.rulesChannel;
-      await guild.setRulesChannel(channel.id);
-      if (oldRules) await guild.client.api.channels(oldRules.id).delete();
-    } catch {
-      // Ignore community channel errors
+  if (!deferCommunityLink) {
+    if (channelData.rulesChannel) {
+      try {
+        const oldRules = guild.rulesChannel;
+        await guild.setRulesChannel(channel.id);
+        if (oldRules) await guild.client.api.channels(oldRules.id).delete();
+      } catch {
+        // Ignore community channel errors
+      }
     }
-  }
 
-  if (channelData.publicUpdatesChannel) {
-    try {
-      const oldPublic = guild.publicUpdatesChannel;
-      await guild.setPublicUpdatesChannel(channel.id);
-      if (oldPublic) await guild.client.api.channels(oldPublic.id).delete();
-    } catch {
-      // Ignore community channel errors
+    if (channelData.publicUpdatesChannel) {
+      try {
+        const oldPublic = guild.publicUpdatesChannel;
+        await guild.setPublicUpdatesChannel(channel.id);
+        if (oldPublic) await guild.client.api.channels(oldPublic.id).delete();
+      } catch {
+        // Ignore community channel errors
+      }
     }
   }
 
@@ -332,32 +339,38 @@ async function loadChannel(channelData, guild, category, options) {
   return channel;
 }
 
-/*
+/**
  * Delete all roles, channels, emojis, etc. of a guild
- * @param {Guild} guild
+ * @param {import('../../structures/Guild').Guild} guild
  * @returns {Promise<void>}
  */
-async function clearGuild(guild) {
-  guild.roles.cache
+async function clearGuild(guild, options = {}) {
+  const { resolveBackupPacing, runInBackupBatches } = require('./pacing');
+  const pacing = resolveBackupPacing(guild, options);
+  const clientBackups = guild.client?.options?.backups ?? {};
+
+  // Ensure the cache holds every channel before deleting (partial cache would leave channels behind).
+  await guild.channels.fetch().catch(() => null);
+  /** Suppression de salons : lots plus larges, jamais de pause (Burst gère les 429). */
+  const channelClearPacing = {
+    batchSize:
+      clientBackups.clearChannels != null
+        ? Math.max(1, Number(clientBackups.clearChannels))
+        : Math.max(16, Math.max(1, Number(clientBackups.channels ?? 2)) * 4),
+    batchDelay: 0,
+  };
+
+  const roleTasks = guild.roles.cache
     .filter(role => !role.managed && role.editable && role.id !== guild.id)
-    .forEach(role => {
-      role.delete().catch(() => {});
-    });
+    .map(role => () => role.delete().catch(() => {}));
 
-  guild.channels.cache.forEach(channel => {
-    channel.delete().catch(() => {});
-  });
+  const channelTasks = [...guild.channels.cache.values()].map(channel => () => channel.delete().catch(() => {}));
 
-  guild.emojis.cache.forEach(emoji => {
-    emoji.delete().catch(() => {});
-  });
+  const emojiTasks = [...guild.emojis.cache.values()].map(emoji => () => emoji.delete().catch(() => {}));
 
-  const webhooks = await guild.fetchWebhooks().catch(() => null);
-  if (webhooks) {
-    webhooks.forEach(webhook => {
-      webhook.delete().catch(() => {});
-    });
-  }
+  await runInBackupBatches(roleTasks, pacing);
+  await runInBackupBatches(channelTasks, channelClearPacing);
+  await runInBackupBatches(emojiTasks, pacing);
 
   const bans = await guild.bans.fetch({ limit: 99 });
   bans.forEach(ban => {
@@ -370,10 +383,10 @@ async function clearGuild(guild) {
   guild.setBanner(null).catch(() => {});
   guild.setSplash(null).catch(() => {});
   guild.setDefaultMessageNotifications('ONLY_MENTIONS');
-  guild.setWidgetSettings({
-    enabled: false,
-    channel: null,
-  });
+  // PATCH /guilds/:id/widget is heavily sublimited by Discord: only touch it if the widget is enabled.
+  if (guild.widgetEnabled) {
+    guild.setWidgetSettings({ enabled: false, channel: null }).catch(() => {});
+  }
 
   if (!guild.features.includes('COMMUNITY')) {
     guild.setExplicitContentFilter('DISABLED');
