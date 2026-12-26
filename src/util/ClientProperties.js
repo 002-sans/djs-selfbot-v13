@@ -2,6 +2,7 @@
 
 const { randomUUID } = require('node:crypto');
 const { request } = require('undici');
+const { getBrowserProfile } = require('./BrowserProfiles');
 const { UserAgent } = require('./Constants');
 
 const FALLBACK_WS_PROPERTIES = {
@@ -191,7 +192,74 @@ const SPOOF_DEVICES = {
   vr: { os: 'Android', browser: 'Discord VR', device: 'Discord VR' },
 };
 
+// Properties only sent by the Discord application, never by a browser
+const DESKTOP_ONLY_PROPERTIES = ['client_version', 'os_arch', 'app_arch', 'os_sdk_version', 'native_build_number'];
+
+// Desktop properties put aside while a browser profile is active
+const kDesktopProperties = Symbol('desktopProperties');
+
+function applyBrowserProfile(options, profile) {
+  const { ws, http } = options;
+
+  if (profile.desktop) {
+    Object.assign(ws.properties, {
+      os: 'Windows',
+      browser: 'Discord Client',
+      os_version: FALLBACK_WS_PROPERTIES.os_version,
+      browser_version: ws.properties.browser_user_agent.match(/Electron\/([\d.]+)/)[1],
+    });
+    delete ws.properties.device;
+    http.headers['User-Agent'] = ws.properties.browser_user_agent;
+    return;
+  }
+
+  options[kDesktopProperties] ??= { ...ws.properties };
+
+  // Same keys, in the same order, as the web client
+  const properties = {
+    os: profile.properties.os,
+    browser: profile.properties.browser,
+    device: '',
+    system_locale: ws.properties.system_locale,
+    has_client_mods: false,
+    browser_user_agent: profile.userAgent,
+    browser_version: profile.properties.browser_version,
+    os_version: profile.properties.os_version,
+    referrer: '',
+    referring_domain: '',
+    referrer_current: '',
+    referring_domain_current: '',
+  };
+  for (const [key, value] of Object.entries(ws.properties)) {
+    if (!(key in properties) && !DESKTOP_ONLY_PROPERTIES.includes(key)) properties[key] = value;
+  }
+
+  ws.properties = properties;
+  http.headers['User-Agent'] = profile.userAgent;
+}
+
+/**
+ * Headers sent when opening a WebSocket, matching the ones of the REST requests.
+ * @param {ClientOptions} options Options of the client
+ * @returns {Object}
+ * @private
+ */
+function getWebSocketHeaders(options) {
+  return {
+    Origin: 'https://discord.com',
+    'User-Agent': options.http.headers['User-Agent'] ?? UserAgent,
+  };
+}
+
 function applyToClientOptions(options) {
+  const profile = getBrowserProfile(options.browser);
+
+  // Leaving a browser profile: bring the desktop properties back
+  if (options[kDesktopProperties] && (!profile || profile.desktop)) {
+    options.ws.properties = options[kDesktopProperties];
+    delete options[kDesktopProperties];
+  }
+
   const releaseChannel = options.ws?.properties?.release_channel ?? 'stable';
 
   if (options.ws?.properties) {
@@ -215,6 +283,8 @@ function applyToClientOptions(options) {
   if (options.http?.headers) {
     options.http.headers['User-Agent'] = browserUserAgent;
   }
+
+  if (profile) applyBrowserProfile(options, profile);
 }
 
 module.exports = {
@@ -225,4 +295,5 @@ module.exports = {
   createRuntimeProperties,
   ensureFetched,
   fetchLatest,
+  getWebSocketHeaders,
 };

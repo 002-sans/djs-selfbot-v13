@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 10.9.36
+
+### Added
+
+- **Client#login** — second argument `browser` : `client.login(token, 'chrome')` (`chrome`, `brave`, `firefox`, `safari`, `edge`, `opera`, `desktop`). User-Agent, `sec-ch-ua`, `x-super-properties` et IDENTIFY sont cohérents entre HTTP et WebSocket. Aussi disponible via `new Client({ browser })`.
+
+### Changed
+
+- **WebSocket** — la connexion gateway et la connexion vocale envoient maintenant `User-Agent` et `Origin` (avant : aucun).
+
 ## 10.9.35
 
 ### Fixed

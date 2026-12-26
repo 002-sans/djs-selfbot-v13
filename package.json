@@ -1,6 +1,6 @@
 {
   "name": "djs-selfbot-v13",
-  "version": "10.9.35",
+  "version": "10.9.36",
   "description": "An unofficial discord.js fork for creating selfbots",
   "main": "./src/index.js",
   "types": "./typings/index.d.ts",
@@ -20,6 +20,7 @@
     "verify:presence": "node scripts/verify-presence-fixes.js",
     "verify:speed": "node scripts/verify-speed-modes.js",
     "verify:fixes": "node scripts/verify-fixes.js",
+    "verify:browsers": "node scripts/verify-browsers.js",
     "verify:backup": "node scripts/verify-backup-cache-set.js",
     "build": "npm run lint:fix && npm run lint:typings:fix && npm run format && npm run docs"
   },

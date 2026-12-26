@@ -7,6 +7,7 @@ const WebSocket = require('../../WebSocket');
 const { Status, Events, ShardEvents, Opcodes, WSEvents, WSCodes } = require('../../util/Constants');
 const Intents = require('../../util/Intents');
 const Util = require('../../util/Util');
+const ClientProperties = require('../../util/ClientProperties');
 const ProxySupport = require('../../util/ProxySupport');
 
 const STATUS_KEYS = Object.keys(Status);
@@ -334,6 +335,7 @@ class WebSocketShard extends EventEmitter {
       const ws = (this.connection = WebSocket.create(gateway, wsQuery, {
         handshakeTimeout: 30_000,
         agent: wsAgent,
+        headers: ClientProperties.getWebSocketHeaders(client.options),
         // Payloads are already zlib-stream compressed; Discord's JSON is validated by JSON.parse anyway
         perMessageDeflate: false,
         skipUTF8Validation: true,

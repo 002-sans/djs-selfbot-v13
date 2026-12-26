@@ -3,6 +3,7 @@
 const Buffer = require('node:buffer').Buffer;
 const { setTimeout } = require('node:timers');
 const { FormData, buildConnector, Client, ProxyAgent } = require('undici');
+const { getBrowserProfile } = require('../util/BrowserProfiles');
 const { ciphers } = require('../util/Constants');
 const Util = require('../util/Util');
 const ProxySupport = require('../util/ProxySupport');
@@ -81,6 +82,7 @@ class APIRequest {
       )}`,
       origin: 'https://discord.com',
       'x-debug-options': 'bugReporterEnabled',
+      ...getBrowserProfile(this.client.options.browser)?.headers,
       ...this.client.options.http.headers,
       'User-Agent': this.fullUserAgent,
     };

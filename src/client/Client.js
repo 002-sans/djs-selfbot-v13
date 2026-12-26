@@ -11,6 +11,7 @@ const ActionsManager = require('./actions/ActionsManager');
 const ClientVoiceManager = require('./voice/ClientVoiceManager');
 const WebSocketManager = require('./websocket/WebSocketManager');
 const { Error, TypeError } = require('../errors');
+const { resolveBrowser } = require('../util/BrowserProfiles');
 const ClientProperties = require('../util/ClientProperties');
 const BaseGuildEmojiManager = require('../managers/BaseGuildEmojiManager');
 const BillingManager = require('../managers/BillingManager');
@@ -55,6 +56,9 @@ class Client extends BaseClient {
     super(options);
 
     this._validateOptions();
+
+    // Requests sent before login (passLogin, QRLogin) must already use the chosen browser
+    if (this.options.browser) this._setBrowser(this.options.browser);
 
     /**
      * Functions called when a cache is garbage collected or the Client is destroyed
@@ -274,14 +278,48 @@ class Client extends BaseClient {
   }
 
   /**
+   * Browser the client appears as (case-insensitive):
+   * * `chrome`
+   * * `brave`
+   * * `firefox`
+   * * `safari`
+   * * `edge`
+   * * `opera`
+   * * `desktop` (or `application`, `app`): the Discord application
+   * @typedef {string} BrowserName
+   */
+
+  /**
+   * Sets the browser the client appears as, for both the REST requests and the WebSocket.
+   * @param {BrowserName} browser Browser to use
+   * @private
+   */
+  _setBrowser(browser) {
+    const { ws, http } = this.options;
+    // Copied because the same options object may have been given to several clients
+    this.options = {
+      ...this.options,
+      browser: resolveBrowser(browser),
+      ws: { ...ws, properties: { ...ws.properties } },
+      http: { ...http, headers: { ...http.headers } },
+    };
+    ClientProperties.applyToClientOptions(this.options);
+  }
+
+  /**
    * Logs the client in, establishing a WebSocket connection to Discord.
    * @param {string} [token=this.token] Token of the account to log in with
+   * @param {BrowserName} [browser] Browser to appear as, for both the REST requests and the WebSocket
    * @returns {Promise<string>} Token of the account used
    * @example
    * client.login('my token');
+   * @example
+   * // Appear as Firefox
+   * client.login('my token', 'firefox');
    */
-  async login(token = this.token) {
+  async login(token = this.token, browser) {
     if (!token || typeof token !== 'string') throw new Error('TOKEN_INVALID');
+    if (browser !== undefined && browser !== null) this._setBrowser(browser);
     this.token = token = token.replace(/^(Bot|Bearer)\s*/i, '');
     this.emit(
       Events.DEBUG,

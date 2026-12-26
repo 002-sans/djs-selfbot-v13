@@ -449,6 +449,16 @@ client.on('ready', async () => {
 client.login('token');
 ```
 
+### Choisir le navigateur
+
+```js
+client.login('token', 'firefox');
+```
+
+Valeurs : `chrome`, `brave`, `firefox`, `safari`, `edge`, `opera`, `desktop` (alias `application`, `app`).
+Le User-Agent du navigateur est utilisé à la fois pour les requêtes HTTP et pour la WebSocket.
+Un nom inconnu rejette la promesse. Sans second argument, le comportement par défaut est conservé.
+
 
 ## Get Token ?
 

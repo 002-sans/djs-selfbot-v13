@@ -119,6 +119,8 @@ const Intents = require('./Intents');
  * @property {SweeperOptions} [sweepers={}] Options for cache sweeping
  * @property {boolean} [getLastProperties=false] If true, `login()` fetches latest client properties via the network
  * before connecting. Otherwise only {@link Options.fetchClientProperties} (manual call) fills the cache; defaults apply.
+ * @property {BrowserName} [browser=null] Browser to appear as, same as the second parameter of {@link Client#login}.
+ * Takes priority over `device`
  * @property {WebsocketOptions} [ws] Options for the WebSocket
  * @property {HTTPOptions} [http] HTTP options
  */
@@ -197,6 +199,7 @@ class Options extends null {
   static createDefault() {
     return {
       device: 'desktop',
+      browser: null,
       getLastProperties: false,
       DMChannelVoiceStatusSync: 0,
       captchaRetryLimit: 3,

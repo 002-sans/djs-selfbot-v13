@@ -935,7 +935,7 @@ export class Client<Ready extends boolean = boolean> extends BaseClient {
   public fetchGuildWidget(guild: GuildResolvable): Promise<Widget>;
   public refreshAttachmentURL(...urls: string[]): Promise<{ original: string; refreshed: string }[]>;
   public sleep(timeout: number): Promise<void>;
-  public login(token?: string): Promise<string>;
+  public login(token?: string, browser?: BrowserName): Promise<string>;
   /** @deprecated This method will not be updated until I find the most convenient way to implement MFA. */
   public passLogin(email: string, password: string): Promise<string | null>;
   public QRLogin(): Promise<void>;
@@ -6507,7 +6507,23 @@ export interface ClientOptions {
   getLastProperties?: boolean;
   debugMessageEdit?: boolean;
   device?: 'desktop' | 'android' | 'iphone' | 'mobile' | 'web' | 'ps5' | 'xbox' | 'vr';
+  /** Browser to appear as, same as the second parameter of {@link Client.login}. Takes priority over `device`. */
+  browser?: BrowserName | null;
 }
+
+export type BrowserKey =
+  | 'chrome'
+  | 'brave'
+  | 'firefox'
+  | 'safari'
+  | 'edge'
+  | 'opera'
+  | 'desktop'
+  | 'application'
+  | 'app';
+
+/** Case-insensitive at runtime. */
+export type BrowserName = BrowserKey | Capitalize<BrowserKey>;
 
 export type ClientPresenceStatus = 'online' | 'idle' | 'dnd';
 

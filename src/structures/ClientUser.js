@@ -300,6 +300,7 @@ class ClientUser extends User {
 
   /**
    * Spoofs the client user device (e.g. desktop, mobile, android, iphone, web, ps5, xbox, vr).
+   * Replaces the browser chosen with {@link Client#login}.
    * @param {string} [device='desktop'] Device profile to spoof
    * @returns {ClientUser}
    * @example
@@ -308,6 +309,7 @@ class ClientUser extends User {
   spoofDevice(device = 'desktop') {
     const ClientProperties = require('../util/ClientProperties');
     this.client.options.device = device;
+    this.client.options.browser = null;
     ClientProperties.applyToClientOptions(this.client.options);
     if (this.client.presence) {
       this.client.presence.set({
