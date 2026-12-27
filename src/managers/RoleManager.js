@@ -126,6 +126,7 @@ class RoleManager extends CachedManager {
    */
 
   /**
+   * Colors that can be given to a role.
    * @typedef {Object} RoleColorsResolvable
    * @property {ColorResolvable} primaryColor The primary color of the role
    * @property {ColorResolvable} [secondaryColor] The secondary color of the role.

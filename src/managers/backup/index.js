@@ -1,13 +1,14 @@
 'use strict';
 
-const SnowflakeUtil = require('../../util/SnowflakeUtil');
+const { setTimeout } = require('node:timers');
 const createMaster = require('./create');
 const loadMaster = require('./load');
 const { clearGuild, fetchBuffer } = require('./util');
+const SnowflakeUtil = require('../../util/SnowflakeUtil');
 
 /**
  * Creates a guild backup
- * @param {import('../../structures/Guild').Guild} guild
+ * @param {Guild} guild The guild
  * @param {Object} [options] Backup options
  * @returns {Promise<Object>}
  */
@@ -95,8 +96,8 @@ async function create(guild, options = {}) {
 
 /**
  * Loads a backup into a guild
- * @param {Object} backupData
- * @param {import('../../structures/Guild').Guild} guild
+ * @param {Object} backupData Data of the backup
+ * @param {Guild} guild The guild
  * @param {Object} [options] Load options
  * @returns {Promise<Object>}
  */
@@ -122,10 +123,7 @@ async function load(backupData, guild, options = {}) {
     restoreInterval: 2_000,
   });
 
-  const restorePromises = [
-    loadMaster.loadAFK(guild, backupData),
-    loadMaster.loadEmbedChannel(guild, backupData),
-  ];
+  const restorePromises = [loadMaster.loadAFK(guild, backupData), loadMaster.loadEmbedChannel(guild, backupData)];
 
   if (!normalizedOptions.doNotBackup?.includes('emojis')) {
     restorePromises.push(loadMaster.loadEmojis(guild, backupData, normalizedOptions));

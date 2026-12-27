@@ -55,7 +55,7 @@ class Permissions extends BitField {
   }
 
   /**
-   * Gets an {@link Array} of bitfield names based on the permissions available.
+   * Gets an `Array` of bitfield names based on the permissions available.
    * @returns {string[]}
    */
   toArray() {

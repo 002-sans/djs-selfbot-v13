@@ -4,8 +4,8 @@ const { Buffer } = require('node:buffer');
 const crypto = require('node:crypto');
 const { Writable } = require('node:stream');
 const { setTimeout } = require('node:timers');
-const secretbox = require('../util/Secretbox');
 const Speaking = require('../../../util/Speaking');
+const secretbox = require('../util/Secretbox');
 
 const MAX_UINT_16 = 2 ** 16 - 1;
 const MAX_UINT_32 = 2 ** 32 - 1;
@@ -18,6 +18,7 @@ const extensions = [{ id: 5, length: 2, value: 0 }];
  */
 
 /**
+ * Base class of the dispatchers that send media packets to a voice connection.
  * @extends {Writable}
  */
 class BaseDispatcher extends Writable {

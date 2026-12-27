@@ -16,10 +16,9 @@ const CHANNELS = 2;
  * The class that sends voice packet data to the voice connection.
  * ```js
  * // Obtained using:
- * client.voice.joinChannel(channel).then(connection => {
- *   // You can play a file or a stream here:
- *   const dispatcher = connection.playAudio('/home/hydrabolt/audio.mp3');
- * });
+ * // A UDP connection is only opened when a media link is used:
+ * const voice = await client.voice.joinVoice(channel, { videoLink: '/home/hydrabolt/video.mp4', audio: false });
+ * const dispatcher = voice.connection.playAudio('/home/hydrabolt/audio.mp3');
  * ```
  * @implements {VolumeInterface}
  * @extends {BaseDispatcher}

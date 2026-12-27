@@ -4,10 +4,14 @@ const BaseMessageComponent = require('./BaseMessageComponent');
 const UnfurledMediaItem = require('./UnfurledMediaItem');
 const { MessageComponentTypes } = require('../util/Constants');
 
+/**
+ * Displays a file attached to the message.
+ * @extends {BaseMessageComponent}
+ */
 class FileComponent extends BaseMessageComponent {
   /**
    * @property {UnfurledMediaItem} [file] This unfurled media item is unique in that it only supports attachment references using the attachment://<filename> syntax
-   * @property {Boolean} [spoiler] Whether the container should be a spoiler (or blurred out). Defaults to false.
+   * @property {boolean} [spoiler] Whether the container should be a spoiler (or blurred out). Defaults to false.
    */
 
   /**
@@ -29,12 +33,13 @@ class FileComponent extends BaseMessageComponent {
 
     /**
      * Whether the container should be a spoiler (or blurred out). Defaults to false.
-     * @type {Boolean}
+     * @type {boolean}
      */
     this.spoiler = data.spoiler ?? false;
   }
 
   /**
+   * Returns the API-compatible JSON for this component
    * @returns {APIFileComponent}
    */
   toJSON() {

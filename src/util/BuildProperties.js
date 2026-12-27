@@ -15,7 +15,7 @@ const config = {
   electron: 'https://raw.githubusercontent.com/electron/electron',
   manifest: 'https://updates.discord.com/distributions/app/manifests/latest',
   file: join(process.cwd(), '.djs-selfbot-v13.json'),
-  // Time between two checks of `buildRestart`
+  // Time between two checks of `restart`
   interval: 5 * 60_000,
   timeout: 10_000,
 };
@@ -147,7 +147,7 @@ async function fetchBuild(type, channel) {
 }
 
 /**
- * Fetches a build, saves it in the local file and restarts the outdated clients using `buildRestart`.
+ * Fetches a build, saves it in the local file and restarts the outdated clients using `restart`.
  * @param {string} type `web` or `desktop`
  * @param {string} [channel='stable'] Release channel
  * @param {number} [maxAge=0] Reuse the local build when it is not older than this, in milliseconds

@@ -5,8 +5,8 @@ const { setTimeout } = require('node:timers');
 const { FormData, buildConnector, Client, ProxyAgent } = require('undici');
 const { ciphers } = require('../util/Constants');
 const { getBrowserHeaders } = require('../util/DeviceProfiles');
-const Util = require('../util/Util');
 const ProxySupport = require('../util/ProxySupport');
+const Util = require('../util/Util');
 
 let agent = null;
 

@@ -2,7 +2,6 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const BackupManager = require('../src/managers/BackupManager');
 const { Client } = require('../src/index');
 
 const client = new Client({ intents: 0 });

@@ -22,6 +22,7 @@ class ModalSubmitInteraction extends Interaction {
     this.customId = data.data.custom_id;
 
     /**
+     * A text input submitted with a modal.
      * @typedef {Object} PartialTextInputData
      * @property {string} [customId] A unique string to be sent in the interaction when submitted
      * @property {MessageComponentType} [type] The type of this component
@@ -29,6 +30,7 @@ class ModalSubmitInteraction extends Interaction {
      */
 
     /**
+     * An action row submitted with a modal.
      * @typedef {Object} PartialModalActionRow
      * @property {MessageComponentType} [type] The type of this component
      * @property {PartialTextInputData[]} [components] Partial text input components

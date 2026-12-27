@@ -198,7 +198,6 @@ class BaseGuildVoiceChannel extends GuildChannel {
     return this.edit({ rtcRegion }, reason);
   }
 
-
   /**
    * Sets the user limit of the channel.
    * @param {number} userLimit The new user limit
@@ -238,16 +237,18 @@ class BaseGuildVoiceChannel extends GuildChannel {
    * voiceChannel.setStatus(null);
    */
   setStatus(status) {
-    return this.client.api.channels(this.id, 'voice-status').put({
-      data: {
-        status,
-      },
-    }).then(() => {
-      this.status = status;
-      return this;
-    });
+    return this.client.api
+      .channels(this.id, 'voice-status')
+      .put({
+        data: {
+          status,
+        },
+      })
+      .then(() => {
+        this.status = status;
+        return this;
+      });
   }
-
 }
 
 TextBasedChannel.applyToClass(BaseGuildVoiceChannel, true, ['lastPinAt']);

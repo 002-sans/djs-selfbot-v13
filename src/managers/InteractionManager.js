@@ -20,7 +20,7 @@ class InteractionManager extends CachedManager {
 
   /**
    * The cache of InteractionResponse
-   * @type {Collection<Snowflake, InteractionResponse>}
+   * @type {Collection<Snowflake, Object>}
    * @name InteractionManager#cache
    */
 

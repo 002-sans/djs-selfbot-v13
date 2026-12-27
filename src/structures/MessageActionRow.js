@@ -32,6 +32,7 @@ class MessageActionRow extends BaseMessageComponent {
    */
 
   /**
+   * Options for a {@link MessageActionRow}.
    * @typedef {BaseMessageComponentOptions} MessageActionRowOptions
    * @property {MessageActionRowComponentResolvable[]} [components]
    * The components to place in this action row

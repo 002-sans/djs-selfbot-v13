@@ -233,6 +233,7 @@ class ApplicationCommand extends Base {
    */
 
   /**
+   * A choice of an application command option.
    * @typedef {Object} ApplicationCommandOptionChoiceData
    * @property {string} name The name of the choice
    * @property {Object<Locale, string>} [nameLocalizations] The localized names for this choice

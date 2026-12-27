@@ -114,6 +114,23 @@ const withPost = async (post, fn) => {
     const good = new Modal({ ...raw, components: [row({ type: 4, custom_id: 'i', style: 1 })] }, client);
     assert.strictEqual(good.hasUnsupportedComponents, false);
   });
+  await test('joinVoice opens the Go Live when stream is used with a videoLink', async () => {
+    for (const [data, expected] of [
+      [{ videoLink: 'a.mp4', stream: true }, 1],
+      [{ videoLink: 'a.mp4', streamLink: 'b.mp4' }, 1],
+      [{ videoLink: 'a.mp4' }, 0],
+    ]) {
+      let opened = 0;
+      const session = new lib.VoiceSession({ client }, { id: '1' }, data);
+      Object.assign(session, {
+        _connectUdp: () => Promise.resolve(),
+        _sendState: () => Promise.resolve(),
+        _ensureStreamConnection: () => Promise.resolve(opened++),
+      });
+      await session._connect();
+      assert.strictEqual(opened, expected, JSON.stringify(data));
+    }
+  });
   await test('error codes have messages', () => {
     assert.throws(() => client.redeemNitro(1), { code: 'INVALID_NITRO' });
     assert.throws(() => client.authorizeURL('https://example.com'), { code: 'INVALID_URL' });

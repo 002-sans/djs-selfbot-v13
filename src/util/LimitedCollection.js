@@ -7,10 +7,11 @@ const Sweepers = require('./Sweepers.js');
 const { TypeError } = require('../errors/DJSError.js');
 
 /**
+ * Returns the function used to sweep a {@link LimitedCollection}.
  * @typedef {Function} SweepFilter
  * @param {LimitedCollection} collection The collection being swept
  * @returns {Function|null} Return `null` to skip sweeping, otherwise a function passed to `sweep()`,
- * See {@link [Collection#sweep](https://discord.js.org/docs/packages/collection/stable/Collection:Class#sweep)}
+ * See [Collection#sweep](https://discord.js.org/docs/packages/collection/stable/Collection:Class#sweep)
  * for the definition of this function.
  */
 

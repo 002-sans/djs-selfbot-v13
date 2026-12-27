@@ -3,11 +3,11 @@
 const assert = require('node:assert/strict');
 const zlib = require('node:zlib');
 require('../src/index');
-const loadMaster = require('../src/managers/backup/load');
-const RequestHandler = require('../src/rest/RequestHandler');
-const RateLimitError = require('../src/rest/RateLimitError');
-const WebSocketShard = require('../src/client/websocket/WebSocketShard');
 const WebSocketManager = require('../src/client/websocket/WebSocketManager');
+const WebSocketShard = require('../src/client/websocket/WebSocketShard');
+const loadMaster = require('../src/managers/backup/load');
+const RateLimitError = require('../src/rest/RateLimitError');
+const RequestHandler = require('../src/rest/RequestHandler');
 const { Status } = require('../src/util/Constants');
 
 function createMockGuild(apiRequestMethod, backups = { interval: 150, channels: 2 }) {
@@ -123,7 +123,12 @@ async function verifyRestBurst() {
     path: '/users/@me',
     route: '/users/@me',
     retries: 0,
-    make: async () => ({ ok: true, status: 200, headers: createHeaders({ 'content-type': 'text/plain' }), arrayBuffer: async () => new ArrayBuffer(0) }),
+    make: async () => ({
+      ok: true,
+      status: 200,
+      headers: createHeaders({ 'content-type': 'text/plain' }),
+      arrayBuffer: async () => new ArrayBuffer(0),
+    }),
   });
   assert.ok(Date.now() - throttledStart >= 180, 'Burst must respect restGlobalRateLimit');
 
@@ -145,7 +150,10 @@ async function verifyNativeInflate() {
   deflate.on('data', chunk => frames.push(chunk));
   const flush = () => new Promise(resolve => deflate.flush(zlib.constants.Z_SYNC_FLUSH, resolve));
 
-  const payloads = [{ op: 10, d: { heartbeat_interval: 41250 } }, { op: 0, t: 'READY', d: { big: 'x'.repeat(200_000) } }];
+  const payloads = [
+    { op: 10, d: { heartbeat_interval: 41250 } },
+    { op: 0, t: 'READY', d: { big: 'x'.repeat(200_000) } },
+  ];
   for (const payload of payloads) {
     frames.length = 0;
     deflate.write(JSON.stringify(payload));

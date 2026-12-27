@@ -12,6 +12,7 @@ const Util = require('../util/Util');
 
 class TextInputComponent extends BaseMessageComponent {
   /**
+   * Options for a {@link TextInputComponent}.
    * @typedef {BaseMessageComponentOptions} TextInputComponentOptions
    * @property {string} [customId] A unique string to be sent in the interaction when submitted
    * @property {string} [label] The text to be displayed above this text input component

@@ -1,12 +1,13 @@
 'use strict';
 
-/* secure, buildRestart and getBuildNumber checks (local servers only): node scripts/verify-builds.js */
+/* Secure, restart and getBuildNumber checks (local servers only): node scripts/verify-builds.js */
 const assert = require('node:assert');
 const { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const http = require('node:http');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { setTimeout: sleep } = require('node:timers/promises');
+const { promisify } = require('node:util');
 const zlib = require('node:zlib');
 const { Response } = require('undici');
 const { WebSocketServer } = require('ws');
@@ -189,7 +190,7 @@ const tests = {
     state.mode = 'timeout';
     const { interval } = config;
     config.interval = 1;
-    const client = new Discord.Client({ buildRestart: true });
+    const client = new Discord.Client({ restart: true });
     const login = client.login('destroyed');
     client.destroy();
     await assert.rejects(login, { code: 'TOKEN_INVALID' });
@@ -200,8 +201,20 @@ const tests = {
     assert.deepStrictEqual(state.hits, {});
     assert.strictEqual(identifiesOf('destroyed').length, 0);
   },
-  'buildRestart opens a new session and keeps the cache': async () => {
-    const options = { buildRestart: true };
+  'restart is a boolean, and buildRestart its deprecated name': () => {
+    assert.throws(() => new Discord.Client({ restart: 'yes' }), { code: 'CLIENT_INVALID_OPTION' });
+    for (const [options, expected] of [
+      [{}, false],
+      [{ restart: true }, true],
+      [{ buildRestart: true }, true],
+    ]) {
+      const client = new Discord.Client(options);
+      assert.strictEqual(client.options.restart, expected);
+      client.destroy();
+    }
+  },
+  'restart opens a new session and keeps the cache': async () => {
+    const options = { restart: true };
     const [a, b, idle] = await Promise.all([
       connect('restart-a', { ...options }),
       connect('restart-b', { ...options, device: 'firefox' }),
@@ -246,7 +259,7 @@ const tests = {
     b.destroy();
   },
   'clients share the same requests and destroy stops them': async () => {
-    const more = await Promise.all([1, 2, 3].map(i => connect(`shared-${i}`, { buildRestart: true })));
+    const more = await Promise.all([1, 2, 3].map(i => connect(`shared-${i}`, { restart: true })));
     state.hits = {};
     await sleep(550);
     const hits = state.hits['/api/windows'];
@@ -257,7 +270,7 @@ const tests = {
     await sleep(350);
     assert.deepStrictEqual(state.hits, {});
   },
-  'a corrupted, outdated or read-only file is not fatal': () => {
+  'a corrupted, outdated or read-only file is not fatal': async () => {
     const script = `
       const { config } = require(${JSON.stringify(join(root, 'src/util/BuildProperties.js'))});
       config.file = process.argv[1];
@@ -265,13 +278,12 @@ const tests = {
       const client = new Client();
       console.log(client.options.ws.properties.client_build_number);
       client.destroy();`;
-    const { execFileSync } = require('node:child_process');
+    // Not execFileSync: blocking this process lets the kept-alive connections to the fake API expire
+    const execFile = promisify(require('node:child_process').execFile);
     for (const content of ['{', 'null', '{"desktop":null}', '{"desktop":{"build_number":5}}']) {
       writeFileSync(config.file, content);
-      const output = execFileSync(process.execPath, ['-e', script, config.file], {
-        stdio: ['ignore', 'pipe', 'ignore'],
-      });
-      assert.strictEqual(output.toString().trim(), '698700', content);
+      const { stdout } = await execFile(process.execPath, ['-e', script, config.file]);
+      assert.strictEqual(stdout.trim(), '698700', content);
     }
   },
   'an unwritable file still returns the build number': async () => {

@@ -265,7 +265,8 @@ exports.Opcodes = {
 };
 
 /**
- * @typedef {Opject<string, number>} VoiceOpcodes
+ * Opcodes of the voice WebSocket, including those of the DAVE protocol.
+ * @typedef {Object<string, number>} VoiceOpcodes
  */
 exports.VoiceOpcodes = {
   IDENTIFY: 0,
@@ -1562,7 +1563,7 @@ exports.ApplicationRoleConnectionMetadataTypes = createEnum([
 ]);
 
 /**
- * The type of an {@link AutoModerationRuleTriggerTypes} object:
+ * The type of an `Constants.AutoModerationRuleTriggerTypes` object:
  * * KEYWORD
  * * SPAM
  * * KEYWORD_PRESET
@@ -1573,17 +1574,16 @@ exports.ApplicationRoleConnectionMetadataTypes = createEnum([
 exports.AutoModerationRuleTriggerTypes = createEnum([null, 'KEYWORD', null, 'SPAM', 'KEYWORD_PRESET', 'MENTION_SPAM']);
 
 /**
- * The type of an {@link AutoModerationRuleKeywordPresetTypes} object:
- * * KEYWORD
- * * SPAM
- * * KEYWORD_PRESET
- * * MENTION_SPAM
+ * The type of an `Constants.AutoModerationRuleKeywordPresetTypes` object:
+ * * PROFANITY
+ * * SEXUAL_CONTENT
+ * * SLURS
  * @typedef {string} AutoModerationRuleKeywordPresetType
  * @see {@link https://discord.com/developers/docs/resources/auto-moderation#auto-moderation-rule-object-keyword-preset-types}
  */
 exports.AutoModerationRuleKeywordPresetTypes = createEnum([null, 'PROFANITY', 'SEXUAL_CONTENT', 'SLURS']);
 /**
- * The type of an {@link AutoModerationActionTypes} object:
+ * The type of an `Constants.AutoModerationActionTypes` object:
  * * BLOCK_MESSAGE
  * * SEND_ALERT_MESSAGE
  * * TIMEOUT
@@ -1593,7 +1593,7 @@ exports.AutoModerationRuleKeywordPresetTypes = createEnum([null, 'PROFANITY', 'S
 exports.AutoModerationActionTypes = createEnum([null, 'BLOCK_MESSAGE', 'SEND_ALERT_MESSAGE', 'TIMEOUT']);
 
 /**
- * The type of an {@link AutoModerationRuleEventTypes} object:
+ * The type of an `Constants.AutoModerationRuleEventTypes` object:
  * * MESSAGE_SEND
  * @typedef {string} AutoModerationRuleEventType
  * @see {@link https://discord.com/developers/docs/resources/auto-moderation#auto-moderation-rule-object-event-types}
@@ -1828,7 +1828,7 @@ exports.SortOrderTypes = createEnum([null, 'LATEST_ACTIVITY', 'CREATION_DATE']);
 exports.ForumLayoutTypes = createEnum(['NOT_SET', 'LIST_VIEW', 'GALLERY_VIEW']);
 
 /**
- * Different layouts for {@link MessagePoll} will come in the future. For now though, this value will always be `DEFAULT`.
+ * Different layouts for {@link Poll} will come in the future. For now though, this value will always be `DEFAULT`.
  * * DEFAULT
  * * IMAGE_ONLY_ANSWERS
  * @typedef {string} PollLayoutType
@@ -1857,6 +1857,12 @@ exports.RelationshipTypes = createEnum([
   'IMPLICIT',
 ]);
 
+/**
+ * Size of the padding of a {@link SeparatorComponent}:
+ * * SMALL
+ * * LARGE
+ * @typedef {string} SeparatorSpacingSize
+ */
 exports.SeparatorSpacingSizes = createEnum([null, 'SMALL', 'LARGE']);
 
 exports._cleanupSymbol = Symbol('djsCleanup');
@@ -1918,7 +1924,7 @@ function createEnum(keys) {
  * @property {Object<InteractionType, number>} InteractionTypes The type of an {@link Interaction} object.
  * @property {InviteScope[]} InviteScopes The scopes of an invite.
  * @property {Object<RelationshipType, number>} RelationshipTypes Relationship Enums
- * @property {Object<SeparatorSpacingSize, number>} SeparatorSpacingSize Size of separator padding (Enums)
+ * @property {Object<SeparatorSpacingSize, number>} SeparatorSpacingSizes Size of separator padding (Enums)
  * @property {Object<MembershipState, number>} MembershipStates The value set for a team members membership state.
  * @property {Object<MessageButtonStyle, number>} MessageButtonStyles The style of a message button.
  * @property {Object<MessageComponentType, number>} MessageComponentTypes The type of a message component.
@@ -1949,4 +1955,104 @@ function createEnum(keys) {
  * @property {WSCodes} WSCodes The types of WebSocket error codes.
  * @property {Object<WSEventType, WSEventType>} WSEvents The type of a WebSocket message event.
  * @property {HolographicStyle} HolographicStyles Holographic color values for role styling.
+ */
+
+/**
+ * @external APIContainerComponent
+ * @see {@link https://discord-api-types.dev/api/discord-api-types-v10/interface/APIContainerComponent}
+ */
+
+/**
+ * @external APIFileComponent
+ * @see {@link https://discord-api-types.dev/api/discord-api-types-v10/interface/APIFileComponent}
+ */
+
+/**
+ * @external APIMediaGalleryComponent
+ * @see {@link https://discord-api-types.dev/api/discord-api-types-v10/interface/APIMediaGalleryComponent}
+ */
+
+/**
+ * @external APIMediaGalleryItem
+ * @see {@link https://discord-api-types.dev/api/discord-api-types-v10/interface/APIMediaGalleryItem}
+ */
+
+/**
+ * @external APISectionComponent
+ * @see {@link https://discord-api-types.dev/api/discord-api-types-v10/interface/APISectionComponent}
+ */
+
+/**
+ * @external APISeparatorComponent
+ * @see {@link https://discord-api-types.dev/api/discord-api-types-v10/interface/APISeparatorComponent}
+ */
+
+/**
+ * @external APITextDisplayComponent
+ * @see {@link https://discord-api-types.dev/api/discord-api-types-v10/interface/APITextDisplayComponent}
+ */
+
+/**
+ * @external APIThumbnailComponent
+ * @see {@link https://discord-api-types.dev/api/discord-api-types-v10/interface/APIThumbnailComponent}
+ */
+
+/**
+ * @external APIUnfurledMediaItem
+ * @see {@link https://discord-api-types.dev/api/discord-api-types-v10/interface/APIUnfurledMediaItem}
+ */
+
+/**
+ * @external APIGuildForumTag
+ * @see {@link https://discord-api-types.dev/api/discord-api-types-v10/interface/APIGuildForumTag}
+ */
+
+/**
+ * @external APIGuildForumDefaultReactionEmoji
+ * @see {@link https://discord-api-types.dev/api/discord-api-types-v10/interface/APIGuildForumDefaultReactionEmoji}
+ */
+
+/**
+ * @external APITextInput
+ * @see {@link https://discord-api-types.dev/api/discord-api-types-v10/interface/APITextInputComponent}
+ */
+
+/**
+ * @external ChildProcess
+ * @see {@link https://nodejs.org/api/child_process.html#class-childprocess}
+ */
+
+/**
+ * @external ChildProcessWithoutNullStreams
+ * @see {@link https://nodejs.org/api/child_process.html#class-childprocess}
+ */
+
+/**
+ * @external Worker
+ * @see {@link https://nodejs.org/api/worker_threads.html#class-worker}
+ */
+
+/**
+ * @external MessagePort
+ * @see {@link https://nodejs.org/api/worker_threads.html#class-messageport}
+ */
+
+/**
+ * @external Readable
+ * @see {@link https://nodejs.org/api/stream.html#class-streamreadable}
+ */
+
+/**
+ * @external ReadableStream
+ * @see {@link https://nodejs.org/api/stream.html#class-streamreadable}
+ */
+
+/**
+ * @external Socket
+ * @see {@link https://nodejs.org/api/dgram.html#class-dgramsocket}
+ */
+
+/**
+ * @external WebSocket
+ * @see {@link https://github.com/websockets/ws/blob/master/doc/ws.md#class-websocket}
  */

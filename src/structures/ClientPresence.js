@@ -7,13 +7,14 @@ const { ActivityTypes, Opcodes } = require('../util/Constants');
 const CustomStatusActivityTypes = [ActivityTypes.CUSTOM, ActivityTypes[ActivityTypes.CUSTOM]];
 
 /**
+ * Options for {@link ClientPresence#set}.
  * @typedef {Object} ClientPresenceSetOptions
  * @property {boolean} [keepCustomStatus=true] Re-inject the cached custom status when the activities array omits one
  */
 
 /**
  * Serializes a single activity for the gateway without mutating the source instance.
- * @param {Object} activity
+ * @param {Object} activity The activity
  * @returns {Object}
  * @private
  */
@@ -96,8 +97,8 @@ class ClientPresence extends Presence {
   /**
    * Parses presence data into a packet ready to be sent to Discord
    * @param {PresenceData} presence The data to parse
-   * @param {ClientPresenceSetOptions} [options]
-   * @returns {APIPresence & { wireActivities: Object[] }}
+   * @param {ClientPresenceSetOptions} [options] Options
+   * @returns {APIPresence}
    * @private
    */
   _parse(presence, options = {}) {

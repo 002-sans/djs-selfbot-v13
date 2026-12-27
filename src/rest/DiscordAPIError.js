@@ -52,12 +52,13 @@ class DiscordAPIError extends Error {
     this.retries = request.retries;
 
     /**
+     * Captcha required by Discord to complete a request.
      * @typedef {Object} Captcha
      * @property {Array<string>} captcha_key ['message']
      * @property {string} captcha_sitekey Captcha sitekey (hcaptcha)
      * @property {string} captcha_service hcaptcha
-     * @property {string} [captcha_rqdata]
-     * @property {string} [captcha_rqtoken]
+     * @property {string} [captcha_rqdata] Data to pass to the captcha provider
+     * @property {string} [captcha_rqtoken] Token to send back with the solved captcha
      */
 
     /**

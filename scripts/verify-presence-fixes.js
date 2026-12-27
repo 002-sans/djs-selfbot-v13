@@ -2,7 +2,6 @@
 
 const assert = require('node:assert/strict');
 const { SpotifyRPC, RichPresence, RichPresenceAssets } = require('../src/index');
-const { ActivityTypes } = require('../src/util/Constants');
 const ClientPresence = require('../src/structures/ClientPresence');
 const GuildJoinRequest = require('../src/structures/GuildJoinRequest');
 
@@ -80,8 +79,7 @@ function testParseImageNoThrow() {
   const parsed = RichPresenceAssets.parseImage('https://i.ibb.co/x.gif');
   assert.equal(parsed, null);
 
-  const nested =
-    'mp:external/aaa/https/media.discordapp.net/external/bbb/https/i.ibb.co/x.gif';
+  const nested = 'mp:external/aaa/https/media.discordapp.net/external/bbb/https/i.ibb.co/x.gif';
   assert.equal(RichPresenceAssets.isNestedExternalProxy(nested), true);
   assert.equal(RichPresenceAssets.parseImage(nested), null);
 

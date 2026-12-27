@@ -1,10 +1,12 @@
 'use strict';
 
+const { Buffer } = require('node:buffer');
 const { randomUUID } = require('node:crypto');
-const { fetch } = require('undici');
+const { setTimeout } = require('node:timers');
 const { Collection } = require('@discordjs/collection');
-const VoiceSession = require('../client/voice/VoiceSession');
+const { fetch } = require('undici');
 const BaseManager = require('./BaseManager');
+const VoiceSession = require('../client/voice/VoiceSession');
 
 const TASK_TYPES = [
   'WATCH_VIDEO',
@@ -75,7 +77,7 @@ class Quest {
    * @param {Object} status New status data
    */
   updateUserStatus(status) {
-      if (!status) return;
+    if (!status) return;
 
     if (status.user_status) {
       this.updateUserStatus(status.user_status);
@@ -167,9 +169,7 @@ class QuestManager extends BaseManager {
     }
 
     for (const guild of client.guilds.cache.values()) {
-      const voiceChannel = guild.channels.cache.find(
-        c => c.type === 'GUILD_VOICE' || c.type === 'GUILD_STAGE_VOICE',
-      );
+      const voiceChannel = guild.channels.cache.find(c => c.type === 'GUILD_VOICE' || c.type === 'GUILD_STAGE_VOICE');
       if (voiceChannel) {
         return `guild:${guild.id}:${voiceChannel.id}:${client.user.id}`;
       }
@@ -205,7 +205,7 @@ class QuestManager extends BaseManager {
    */
   _isAndroidQuest(quest) {
     const taskConfig = this._getTaskConfig(quest);
-    return Boolean(taskConfig?.tasks?.WATCH_VIDEO_ON_MOBILE) && !Boolean(taskConfig?.tasks?.WATCH_VIDEO);
+    return Boolean(taskConfig?.tasks?.WATCH_VIDEO_ON_MOBILE) && !taskConfig?.tasks?.WATCH_VIDEO;
   }
 
   /**
@@ -526,17 +526,15 @@ class QuestManager extends BaseManager {
     const enrolledAt = new Date(quest.userStatus?.enrolled_at ?? Date.now()).getTime();
     let completed = false;
 
-    while (true) {
+    for (;;) {
       const maxAllowed = Math.floor((Date.now() - enrolledAt) / 1000) + maxFuture;
       const diff = maxAllowed - secondsDone;
       const timestamp = secondsDone + speed;
 
       if (diff >= speed) {
-        const res = await this.videoProgress(
-          quest.id,
-          Math.min(secondsNeeded, timestamp + Math.random()),
-          { isAndroid },
-        );
+        const res = await this.videoProgress(quest.id, Math.min(secondsNeeded, timestamp + Math.random()), {
+          isAndroid,
+        });
         completed = res.completed_at != null;
         quest.updateUserStatus(res);
         secondsDone = Math.min(secondsNeeded, timestamp);
@@ -641,7 +639,9 @@ class QuestManager extends BaseManager {
 
     if (!channelId) {
       throw new Error(
-        `No voice channel configured for stream quest "${quest.config.messages?.quest_name ?? quest.id}". Set client option questVoiceChannelId.`,
+        `No voice channel configured for stream quest "${
+          quest.config.messages?.quest_name ?? quest.id
+        }". Set client option questVoiceChannelId.`,
       );
     }
 
@@ -782,7 +782,10 @@ class QuestManager extends BaseManager {
     const tokenInfo = tokens.find(token => token.application?.id === applicationId);
 
     if (tokenInfo) {
-      await this.client.api.oauth2.tokens(tokenInfo.id).delete().catch(() => {});
+      await this.client.api.oauth2
+        .tokens(tokenInfo.id)
+        .delete()
+        .catch(() => {});
     }
 
     await this.get();
@@ -845,7 +848,7 @@ class QuestManager extends BaseManager {
     secondsDone = secondsDone ?? quest.userStatus?.progress?.[taskName]?.value ?? 0;
     isAndroid = isAndroid ?? this._isAndroidQuest(quest);
 
-    return this._doingWatchVideoQuest(quest, taskName, secondsNeeded, secondsDone, isAndroid);
+    await this._doingWatchVideoQuest(quest, taskName, secondsNeeded, secondsDone, isAndroid);
   }
 
   /**
@@ -866,7 +869,7 @@ class QuestManager extends BaseManager {
     taskName = taskName ?? this._findTaskName(taskConfig);
     secondsNeeded = secondsNeeded ?? taskConfig?.tasks?.[taskName]?.target ?? 0;
 
-    return this._doingPlayOnPlatformQuest(quest, taskName, secondsNeeded);
+    await this._doingPlayOnPlatformQuest(quest, taskName, secondsNeeded);
   }
 
   /**
@@ -887,7 +890,7 @@ class QuestManager extends BaseManager {
     taskName = taskName ?? this._findTaskName(taskConfig);
     secondsNeeded = secondsNeeded ?? taskConfig?.tasks?.[taskName]?.target ?? 0;
 
-    return this._doingStreamOnDesktopQuest(quest, taskName, secondsNeeded);
+    await this._doingStreamOnDesktopQuest(quest, taskName, secondsNeeded);
   }
 
   /**
@@ -909,10 +912,11 @@ class QuestManager extends BaseManager {
     secondsNeeded = secondsNeeded ?? taskConfig?.tasks?.[taskName]?.target ?? 0;
 
     if (taskName === 'ACHIEVEMENT_IN_ACTIVITY') {
-      return this._doingAchievementInActivityQuest(quest);
+      await this._doingAchievementInActivityQuest(quest);
+      return;
     }
 
-    return this._doingPlayActivityQuest(quest, taskName, secondsNeeded);
+    await this._doingPlayActivityQuest(quest, taskName, secondsNeeded);
   }
 
   /**

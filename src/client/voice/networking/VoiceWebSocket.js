@@ -1,12 +1,13 @@
 'use strict';
 
 const EventEmitter = require('events');
+const { Buffer } = require('node:buffer');
 const { setTimeout, setInterval } = require('node:timers');
+const { DAVESession, getMaxProtocolVersion } = require('./DAVESession');
 const WebSocket = require('../../../WebSocket');
 const { Error } = require('../../../errors');
 const ClientProperties = require('../../../util/ClientProperties');
-const { Opcodes, VoiceOpcodes, VoiceStatus } = require('../../../util/Constants');
-const { DAVESession, getMaxProtocolVersion } = require('./DAVESession');
+const { Opcodes, VoiceOpcodes } = require('../../../util/Constants');
 
 /**
  * Represents a Voice Connection's WebSocket.
@@ -253,7 +254,10 @@ class VoiceWebSocket extends EventEmitter {
       this.dead = true;
       this.emit(
         'error',
-        new Error('VOICE_DAVE_REQUIRED', 'Discord requires DAVE/E2EE protocol support. Ensure @snazzah/davey is installed.'),
+        new Error(
+          'VOICE_DAVE_REQUIRED',
+          'Discord requires DAVE/E2EE protocol support. Ensure @snazzah/davey is installed.',
+        ),
       );
       return;
     }
@@ -308,11 +312,7 @@ class VoiceWebSocket extends EventEmitter {
       return;
     }
 
-    const session = new DAVESession(
-      protocolVersion,
-      this.client.user.id,
-      this.connection.channel.id,
-    );
+    const session = new DAVESession(protocolVersion, this.client.user.id, this.connection.channel.id);
 
     session.on('debug', msg => this.emit('debug', `[DAVE] ${msg}`));
     session.on('keyPackage', keyPackage => {
@@ -431,7 +431,7 @@ class VoiceWebSocket extends EventEmitter {
       case VoiceOpcodes.SPEAKING:
         /**
          * Emitted whenever a speaking packet is received.
-         * @param {Object} data
+         * @param {Object} data Data of the packet
          * @event VoiceWebSocket#startSpeaking
          */
         this.emit('startSpeaking', packet.d);
@@ -439,7 +439,7 @@ class VoiceWebSocket extends EventEmitter {
       case VoiceOpcodes.SOURCES:
         /**
          * Emitted whenever a streaming packet is received.
-         * @param {Object} data
+         * @param {Object} data Data of the packet
          * @event VoiceWebSocket#startStreaming
          */
         this.emit('startStreaming', packet.d);
@@ -447,7 +447,7 @@ class VoiceWebSocket extends EventEmitter {
       default:
         /**
          * Emitted when an unhandled packet is received.
-         * @param {Object} packet
+         * @param {Object} packet The packet
          * @event VoiceWebSocket#unknownPacket
          */
         this.emit('unknownPacket', packet);

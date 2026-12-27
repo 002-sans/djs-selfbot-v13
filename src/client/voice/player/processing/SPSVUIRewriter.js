@@ -26,6 +26,19 @@ function rewriteSPSVUI(buffer) {
   const seq_parameter_set_id = readUE();
   writeUE(seq_parameter_set_id);
 
+  const copyScalingList = size => {
+    const seq_scaling_list_present_flag = readBit(1);
+    writeBit(seq_scaling_list_present_flag, 1);
+    if (!seq_scaling_list_present_flag) return;
+    let lastScale = 8;
+    for (let j = 0; j < size; j++) {
+      const delta = readSE();
+      writeSE(delta);
+      const nextScale = (lastScale + delta + 256) % 256;
+      if (nextScale !== 0) lastScale = nextScale;
+    }
+  };
+
   const highProfiles = new Set([100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 144]);
   if (highProfiles.has(profile_idc)) {
     const chroma_format_idc = readUE();
@@ -38,28 +51,16 @@ function rewriteSPSVUI(buffer) {
     writeBit(seq_scaling_matrix_present_flag, 1);
     if (seq_scaling_matrix_present_flag) {
       const scalingCount = chroma_format_idc !== 3 ? 8 : 12;
-      for (let i = 0; i < scalingCount; i++) {
-        const seq_scaling_list_present_flag = readBit(1);
-        writeBit(seq_scaling_list_present_flag, 1);
-        if (seq_scaling_list_present_flag) {
-          const size = i < 6 ? 16 : 64;
-          let lastScale = 8;
-          for (let j = 0; j < size; j++) {
-            const delta = readSE();
-            writeSE(delta);
-            const nextScale = (lastScale + delta + 256) % 256;
-            if (nextScale !== 0) lastScale = nextScale;
-          }
-        }
-      }
+      for (let i = 0; i < scalingCount; i++) copyScalingList(i < 6 ? 16 : 64);
     }
   }
 
   writeUE(readUE());
   const pic_order_cnt_type = readUE();
   writeUE(pic_order_cnt_type);
-  if (pic_order_cnt_type === 0) writeUE(readUE());
-  else if (pic_order_cnt_type === 1) {
+  if (pic_order_cnt_type === 0) {
+    writeUE(readUE());
+  } else if (pic_order_cnt_type === 1) {
     writeBit(readBit(1), 1);
     writeSE(readSE());
     writeSE(readSE());
@@ -181,8 +182,9 @@ function rewriteSPSVUI(buffer) {
     writeBit(readBit(1), 1);
     const bitstream_restriction_flag = readBit(1);
     writeBit(1, 1);
-    if (!bitstream_restriction_flag) addBitstreamRestriction();
-    else {
+    if (!bitstream_restriction_flag) {
+      addBitstreamRestriction();
+    } else {
       writeBit(readBit(1), 1);
       writeUE(readUE());
       writeUE(readUE());

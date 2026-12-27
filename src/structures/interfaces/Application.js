@@ -109,6 +109,13 @@ class Application extends Base {
 
     if ('install_params' in data) {
       /**
+       * Default in-app authorization settings of an application.
+       * @typedef {Object} ClientApplicationInstallParams
+       * @property {InviteScope[]} scopes Scopes to authorize
+       * @property {Readonly<Permissions>} permissions Permissions to request
+       */
+
+      /**
        * Settings for this application's default in-app authorization
        * @type {?ClientApplicationInstallParams}
        */
@@ -273,6 +280,7 @@ class Application extends Base {
 
     if ('executables' in data) {
       /**
+       * An executable of an application.
        * @typedef {Object} ApplicationExecutable
        * @property {string} os - The operating system the executable can be found on
        * @property {string} name - The name of the executable
@@ -290,6 +298,7 @@ class Application extends Base {
 
     if ('third_party_skus' in data) {
       /**
+       * A SKU of an application on a third-party distributor.
        * @typedef {Object} ApplicationSku
        * @property {?Snowflake} id - The ID of the game
        * @property {?string} sku - The SKU of the game
@@ -367,6 +376,7 @@ class Application extends Base {
 
     if ('developers' in data) {
       /**
+       * A developer or publisher of an application.
        * @typedef {Object} Company
        * @property {?Snowflake} id - The ID of the company
        * @property {?string} name - The name of the company

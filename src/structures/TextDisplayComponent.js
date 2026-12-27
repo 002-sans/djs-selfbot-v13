@@ -3,9 +3,13 @@
 const BaseMessageComponent = require('./BaseMessageComponent');
 const { MessageComponentTypes } = require('../util/Constants');
 
+/**
+ * Displays markdown text.
+ * @extends {BaseMessageComponent}
+ */
 class TextDisplayComponent extends BaseMessageComponent {
   /**
-   * @property {String} [content] Text that will be displayed similar to a message
+   * @property {string} [content] Text that will be displayed similar to a message
    */
 
   /**
@@ -21,12 +25,13 @@ class TextDisplayComponent extends BaseMessageComponent {
     super.setup(data);
     /**
      * Text that will be displayed similar to a message
-     * @type {String}
+     * @type {string}
      */
     this.content = data.content ?? null;
   }
 
   /**
+   * Returns the API-compatible JSON for this component
    * @returns {APITextDisplayComponent}
    */
   toJSON() {

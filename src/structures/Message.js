@@ -161,6 +161,7 @@ class Message extends Base {
     }
 
     /**
+     * A component that can be placed at the top level of a message.
      * @typedef {MessageActionRow|ContainerComponent|FileComponent|MediaGalleryComponent|SectionComponent|SeparatorComponent|TextDisplayComponent} TopLevelComponent
      */
 
@@ -1228,7 +1229,7 @@ class Message extends Base {
 
   /**
    * Report Message
-   * @param {Arrray<number>} breadcrumbs Options for reporting
+   * @param {Array<number>} breadcrumbs Options for reporting
    * @param {Object} [elements={}] Metadata
    * @returns {Promise<{ report_id: Snowflake }>}
    * @example

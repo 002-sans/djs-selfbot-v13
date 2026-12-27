@@ -1,14 +1,15 @@
 'use strict';
 
+const { Buffer } = require('node:buffer');
 const EventEmitter = require('node:events');
 const { setTimeout, setInterval, clearTimeout } = require('node:timers');
 const nodeZlib = require('node:zlib');
 const WebSocket = require('../../WebSocket');
+const ClientProperties = require('../../util/ClientProperties');
 const { Status, Events, ShardEvents, Opcodes, WSEvents, WSCodes } = require('../../util/Constants');
 const Intents = require('../../util/Intents');
-const Util = require('../../util/Util');
-const ClientProperties = require('../../util/ClientProperties');
 const ProxySupport = require('../../util/ProxySupport');
+const Util = require('../../util/Util');
 
 const STATUS_KEYS = Object.keys(Status);
 const CONNECTION_STATE = Object.keys(WebSocket.WebSocket);
@@ -946,7 +947,11 @@ class WebSocketShard extends EventEmitter {
       // If the connection is currently opened, we will (hopefully) receive close
       if (connection.readyState === WebSocket.OPEN) {
         connection.close(closeCode);
-        this.debug(`[WebSocket] Close: Tried closing. | WS State: ${CONNECTION_STATE[connection?.readyState ?? WebSocket.CLOSED]}`);
+        this.debug(
+          `[WebSocket] Close: Tried closing. | WS State: ${
+            CONNECTION_STATE[connection?.readyState ?? WebSocket.CLOSED]
+          }`,
+        );
       } else {
         // Connection is not OPEN
         this.debug(`WS State: ${CONNECTION_STATE[connection.readyState]}`);
@@ -957,7 +962,9 @@ class WebSocketShard extends EventEmitter {
           this.debug(
             `[WebSocket] Close: Something went wrong while closing the WebSocket: ${
               err.message || err
-            }. Forcefully terminating the connection | WS State: ${CONNECTION_STATE[connection?.readyState ?? WebSocket.CLOSED]}`,
+            }. Forcefully terminating the connection | WS State: ${
+              CONNECTION_STATE[connection?.readyState ?? WebSocket.CLOSED]
+            }`,
           );
           connection.terminate();
         }

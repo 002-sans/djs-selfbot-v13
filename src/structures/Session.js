@@ -3,6 +3,7 @@
 const Base = require('./Base');
 
 /**
+ * Information about the client of a session.
  * @typedef {Object} SessionClientInfo
  * @property {string} location Location of the client (using IP address)
  * @property {string} platform Platform of the client

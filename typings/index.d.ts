@@ -258,7 +258,11 @@ export class RichPresence extends Activity {
   public setJoinSecret(join?: string): this;
   public setPlatform(platform?: ActivityPlatform | string): this;
   public static getExternal(client: Client, applicationId: Snowflake, ...images: string[]): Promise<ExternalAssets[]>;
-  public static resolveImage(client: Client, applicationId: Snowflake, urlOrAsset?: string | null): Promise<string | null>;
+  public static resolveImage(
+    client: Client,
+    applicationId: Snowflake,
+    urlOrAsset?: string | null,
+  ): Promise<string | null>;
 }
 
 export interface RemoteAuthEvents {
@@ -1126,7 +1130,12 @@ export class ClientUser extends User {
   public addWidget(type: WidgetType, gameId: string, comment?: string | null, tags?: string[]): Promise<any>;
   public delWidget(type: WidgetType, gameId?: string): Promise<any>;
   public widgetsList(): Promise<WidgetsResponse>;
-  public setNameStyle(fontName: FontName | number, effectName: EffectName | number, color1: number | string, color2?: number | string | null): Promise<this>;
+  public setNameStyle(
+    fontName: FontName | number,
+    effectName: EffectName | number,
+    color1: number | string,
+    color2?: number | string | null,
+  ): Promise<this>;
   public searchTab(options?: UserMessageSearchTabOptions): Promise<{ messages: any[][]; total_results: number }>;
   public fetchProfile(userId: Snowflake, options?: FetchUserProfileOptions): Promise<UserProfile>;
   public spoofDevice(device?: DeviceName): this;
@@ -1874,11 +1883,11 @@ export class Guild extends AnonymousGuild {
 }
 
 export interface UserMessageSearchTabOptions {
-    sortBy?: 'timestamp' | 'relevance';
-    sortOrder?: 'desc' | 'asc';
-    offset?: number;
-    limit?: number;
-    trackExactTotal?: boolean;
+  sortBy?: 'timestamp' | 'relevance';
+  sortOrder?: 'desc' | 'asc';
+  offset?: number;
+  limit?: number;
+  trackExactTotal?: boolean;
 }
 
 export interface GuildJoinRequestResponse {
@@ -2927,7 +2936,11 @@ export class QuestManager extends BaseManager {
   public getApplicationData(ids: string[]): Promise<ApplicationData[]>;
   public acceptQuest(questId: string, options?: QuestEnrollOptions): Promise<Quest | undefined>;
   public videoProgress(questId: string, timestamp: number, options?: QuestVideoProgressOptions): Promise<any>;
-  public heartbeat(questId: string, applicationIdOrOptions: string | QuestHeartbeatOptions, terminal?: boolean): Promise<any>;
+  public heartbeat(
+    questId: string,
+    applicationIdOrOptions: string | QuestHeartbeatOptions,
+    terminal?: boolean,
+  ): Promise<any>;
   public redeemQuest(quest: Quest | string): Promise<Quest | undefined>;
   public doingQuest(quest: Quest | string): Promise<Quest>;
   public autoCompleteAll(options?: QuestAutoCompleteOptions): Promise<void>;
@@ -5524,7 +5537,18 @@ export interface ActivityOptions {
   shardId?: number | readonly number[];
 }
 
-export type ActivityPlatform = 'desktop' | 'samsung' | 'xbox' | 'ios' | 'android' | 'embedded' | 'ps4' | 'ps5' | 'meta_quest' | 'crunchyroll' | (string & {});
+export type ActivityPlatform =
+  | 'desktop'
+  | 'samsung'
+  | 'xbox'
+  | 'ios'
+  | 'android'
+  | 'embedded'
+  | 'ps4'
+  | 'ps5'
+  | 'meta_quest'
+  | 'crunchyroll'
+  | (string & {});
 
 export type ActivityType = keyof typeof ActivityTypes;
 
@@ -6507,6 +6531,8 @@ export interface ClientOptions {
    */
   secure?: boolean;
   /** Reconnect with the new build, keeping the cache, as soon as Discord releases one. Default `false`. */
+  restart?: boolean;
+  /** @deprecated Use {@link ClientOptions.restart} instead. */
   buildRestart?: boolean;
   /** @deprecated Use {@link ClientOptions.secure} instead. */
   getLastProperties?: boolean;

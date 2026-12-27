@@ -120,7 +120,7 @@ class Guild extends AnonymousGuild {
     this.autoModerationRules = new AutoModerationRuleManager(this);
 
     /**
-     * All of the settings {@link Object}
+     * All of the settings `Object`
      * @type {GuildSettingManager}
      */
     this.settings = new GuildSettingManager(this);
@@ -143,10 +143,11 @@ class Guild extends AnonymousGuild {
       if (!data.channels) this.available = false;
     }
 
-    if (data.profile)
-      this.profile = data.profile
-    else 
-      this.profile = { badge: null, tag: null }
+    if (data.profile) {
+      this.profile = data.profile;
+    } else {
+      this.profile = { badge: null, tag: null };
+    }
 
     /**
      * The id of the shard this Guild belongs to.
@@ -1613,6 +1614,15 @@ class Guild extends AnonymousGuild {
   }
 
   /**
+   * Options for muting a guild.
+   * @typedef {Object} GuildMuteOptions
+   * @property {boolean} [muted=true] Whether to mute the guild
+   * @property {boolean} [suppressRoles=true] Whether to suppress the role mentions
+   * @property {boolean} [suppressEveryone=true] Whether to suppress the `@everyone` and `@here` mentions
+   * @property {boolean} [muteScheduledEvents=true] Whether to mute the new scheduled events
+   */
+
+  /**
    * Mute this guild
    * @param {GuildMuteOptions} [options] Options for muting the guild
    * @returns {Promise<Object>} The updated guild settings
@@ -1629,21 +1639,19 @@ class Guild extends AnonymousGuild {
    * });
    */
   async mute(options = {}) {
-    const {
-      muted = true,
-      suppressRoles = true,
-      suppressEveryone = true,
-      muteScheduledEvents = true
-    } = options;
+    const { muted = true, suppressRoles = true, suppressEveryone = true, muteScheduledEvents = true } = options;
 
-    const data = await this.client.api.users('@me').guilds(this.id).settings.patch({
-      data: {
-        muted,
-        suppress_roles: suppressRoles,
-        suppress_everyone: suppressEveryone,
-        mute_scheduled_events: muteScheduledEvents
-      }
-    });
+    const data = await this.client.api
+      .users('@me')
+      .guilds(this.id)
+      .settings.patch({
+        data: {
+          muted,
+          suppress_roles: suppressRoles,
+          suppress_everyone: suppressEveryone,
+          mute_scheduled_events: muteScheduledEvents,
+        },
+      });
     return data;
   }
 
@@ -1655,16 +1663,27 @@ class Guild extends AnonymousGuild {
    * guild.unmute();
    */
   async unmute() {
-    const data = await this.client.api.users('@me').guilds(this.id).settings.patch({
-      data: {
-        muted: false,
-        suppress_roles: false,
-        suppress_everyone: false,
-        mute_scheduled_events: false
-      }
-    });
+    const data = await this.client.api
+      .users('@me')
+      .guilds(this.id)
+      .settings.patch({
+        data: {
+          muted: false,
+          suppress_roles: false,
+          suppress_everyone: false,
+          mute_scheduled_events: false,
+        },
+      });
     return data;
   }
+
+  /**
+   * A channel to mark as read.
+   * @typedef {Object} MarkReadOptions
+   * @property {Snowflake} channel_id ID of the channel
+   * @property {Snowflake} message_id ID of the last message read
+   * @property {number} [read_state_type] Type of the read state (0 for a channel)
+   */
 
   /**
    * Mark all channels in this guild as read
@@ -1673,7 +1692,7 @@ class Guild extends AnonymousGuild {
    * @example
    * // Mark all channels as read
    * guild.markRead();
-   * 
+   *
    * // Mark specific channels as read
    * guild.markRead([
    *   { channel_id: '123456789012345678', message_id: '987654321098765432' }
@@ -1686,16 +1705,32 @@ class Guild extends AnonymousGuild {
       readStates = channels.map(channel => ({
         channel_id: channel.id,
         message_id: channel.lastMessageId || '0',
-        read_state_type: 0
+        read_state_type: 0,
       }));
     }
 
     const data = await this.client.api['read-states']['ack-bulk'].post({
-      data: readStates
+      data: readStates,
     });
 
     return data;
   }
+
+  /**
+   * Options for searching messages in a guild.
+   * @typedef {Object} GuildSearchOptions
+   * @property {Snowflake} [channelId] Only messages sent in this channel
+   * @property {Snowflake} [authorId] Only messages sent by this user
+   * @property {Snowflake} [mentions] Only messages mentioning this user
+   * @property {string[]} [has=[]] Only messages containing: `image`, `video`, `link`, `embed`, `sound`, `poll`,
+   * `sticker` or `snapshot`
+   * @property {boolean} [pinned] Only pinned messages when `true`
+   * @property {string} [sortBy='timestamp'] `timestamp` or `relevance`
+   * @property {string} [sortOrder='desc'] `desc` or `asc`
+   * @property {number} [offset=0] Number of results to skip
+   * @property {number} [limit] Maximum number of messages to keep from the page of results
+   * @property {string|Date} [maxTime] Only messages sent before this date
+   */
 
   /**
    * Search for messages in this guild
@@ -1704,13 +1739,13 @@ class Guild extends AnonymousGuild {
    * @example
    * // Search for messages in a specific channel
    * guild.search({ channelId: '123456789012345678' });
-   * 
+   *
    * // Search for messages by author in a channel
-   * guild.search({ 
+   * guild.search({
    *   channelId: '123456789012345678',
-   *   authorId: '987654321098765432' 
+   *   authorId: '987654321098765432'
    * });
-   * 
+   *
    * // Search for messages with images across the guild
    * guild.search({ has: ['image'] });
    */
@@ -1725,13 +1760,13 @@ class Guild extends AnonymousGuild {
       sortOrder = 'desc',
       offset = 0,
       limit,
-      maxTime
+      maxTime,
     } = options;
 
     const query = {
       sort_by: sortBy,
       sort_order: sortOrder,
-      offset: offset
+      offset: offset,
     };
 
     if (channelId) query.channel_id = channelId;
@@ -1744,7 +1779,7 @@ class Guild extends AnonymousGuild {
       const maxId = (BigInt(time) - 1420070400000n) << 22n;
       query.max_id = maxId.toString();
     }
-    
+
     // Add 'has' parameters
     for (const hasType of has) {
       if (!query.has) query.has = [];
@@ -1752,10 +1787,11 @@ class Guild extends AnonymousGuild {
     }
 
     const data = await this.client.api.guilds(this.id).messages.search.get({ query });
-    
-    if (limit && data.messages) 
+
+    if (limit && data.messages) {
       data.messages = data.messages.flat().slice(0, limit);
-    
+    }
+
     return data;
   }
 
@@ -1766,23 +1802,23 @@ class Guild extends AnonymousGuild {
    * @returns {Promise<number>} The number of members that would be pruned
    */
   async pruneCount(days = 7, includeRoles = []) {
-      const query = { days };
-  
-      if (includeRoles.length > 0) {
-          query.include_roles = includeRoles.join('&include_roles=');
+    const query = { days };
+
+    if (includeRoles.length > 0) {
+      query.include_roles = includeRoles.join('&include_roles=');
+    }
+
+    const params = new URLSearchParams({ days: days.toString() });
+    if (includeRoles.length > 0) {
+      for (const roleId of includeRoles) {
+        params.append('include_roles', roleId);
       }
-  
-      const params = new URLSearchParams({ days: days.toString() });
-      if (includeRoles.length > 0) {
-          for (const roleId of includeRoles) {
-              params.append('include_roles', roleId);
-          }
-      }
-  
-      const data = await this.client.api.guilds(this.id)['prune/v2'].get({ query: Object.fromEntries(params) });
-      return data.pruned;
+    }
+
+    const data = await this.client.api.guilds(this.id)['prune/v2'].get({ query: Object.fromEntries(params) });
+    return data.pruned;
   }
-  
+
   /**
    * Prune inactive members from the guild
    * @param {number} [days=7] Number of days of inactivity
@@ -1791,16 +1827,15 @@ class Guild extends AnonymousGuild {
    * @returns {Promise<number|null>} The number of pruned members, or null if computePruneCount is false
    */
   async pruneMembers(days = 7, includeRoles = [], computePruneCount = false) {
-      const data = await this.client.api.guilds(this.id).prune.post({
-          data: {
-              days,
-              compute_prune_count: computePruneCount,
-              include_roles: includeRoles
-          }
-      });
-      return data.pruned ?? null;
+    const data = await this.client.api.guilds(this.id).prune.post({
+      data: {
+        days,
+        compute_prune_count: computePruneCount,
+        include_roles: includeRoles,
+      },
+    });
+    return data.pruned ?? null;
   }
- 
 
   /**
    * Creates a collection of this guild's roles, sorted by their position and ids.

@@ -1,5 +1,7 @@
 # Options du client, login et build number
 
+Exemple commenté : [examples/ClientOptions.js](https://github.com/yuniko-dsc/djs-selfbot-v13/blob/main/examples/ClientOptions.js).
+
 ## `device` : choisir le navigateur ou l'application
 
 ```js
@@ -40,10 +42,10 @@ Si la récupération échoue, la connexion continue avec le dernier build connu.
 
 `secure` remplace `getLastProperties` (encore accepté, avec un avertissement).
 
-## `buildRestart` : se reconnecter à chaque nouveau build
+## `restart` : se reconnecter à chaque nouveau build
 
 ```js
-const client = new Client({ device: 'desktop', secure: true, buildRestart: true });
+const client = new Client({ device: 'desktop', secure: true, restart: true });
 ```
 
 Le build est vérifié au `login()`, puis toutes les 5 minutes. Dès qu'un build plus récent est trouvé :
@@ -57,6 +59,8 @@ Le build est vérifié au `login()`, puis toutes les 5 minutes. Dès qu'un build
 - Une connexion vocale ou un stream en cours peut être coupé.
 - Tous les clients du processus partagent les mêmes vérifications.
 
+`restart` remplace `buildRestart` (encore accepté, avec un avertissement).
+
 ## `getBuildNumber(type)`
 
 ```js
@@ -67,7 +71,7 @@ await Discord.getBuildNumber('web');
 ```
 
 Récupère le dernier build number, met à jour le fichier local et renvoie le nombre. La promesse est rejetée si la récupération échoue.
-Les clients créés ensuite utilisent ce build. Un client déjà connecté ne change que s'il utilise `buildRestart`.
+Les clients créés ensuite utilisent ce build. Un client déjà connecté ne change que s'il utilise `restart`.
 
 ## Fichier local
 

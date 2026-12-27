@@ -2,7 +2,7 @@
 
 const { Events } = require('../../../util/Constants');
 
-/**
+/*
  * Passive guild member list update — Discord sends these for large guilds
  * instead of individual GUILD_MEMBER_UPDATE events.
  * Payload: { guild_id, channels, members, voice_states, ... }

@@ -65,6 +65,7 @@ class PollAnswer extends Base {
   }
 
   /**
+   * Options for {@link PollAnswer#fetchVoters}.
    * @typedef {Object} FetchPollVotersOptions
    * @property {number} [limit] The maximum number of voters to fetch
    * @property {Snowflake} [after] The user id to fetch voters after

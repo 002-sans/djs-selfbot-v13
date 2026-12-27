@@ -137,6 +137,7 @@ class User extends Base {
     // ─── Display Name Styles ────────────────────────────────────────────────
 
     /**
+     * Style of the display name of a user.
      * @typedef {Object} DisplayNameStyles
      * @property {number} fontId   The font ID used for the display name
      * @property {number} effectId The effect ID applied to the display name
@@ -150,9 +151,9 @@ class User extends Base {
          * @type {?DisplayNameStyles}
          */
         this.displayNameStyles = {
-          fontId:   data.display_name_styles.font_id   ?? data.display_name_styles.fontId   ?? null,
+          fontId: data.display_name_styles.font_id ?? data.display_name_styles.fontId ?? null,
           effectId: data.display_name_styles.effect_id ?? data.display_name_styles.effectId ?? null,
-          colors:   data.display_name_styles.colors    ?? [],
+          colors: data.display_name_styles.colors ?? [],
         };
       } else {
         this.displayNameStyles = null;
@@ -164,6 +165,7 @@ class User extends Base {
     // ─── Avatar Decoration ──────────────────────────────────────────────────
 
     /**
+     * Avatar decoration of a user.
      * @typedef {Object} AvatarDecorationData
      * @property {string}    asset The avatar decoration hash
      * @property {Snowflake} skuId The id of the avatar decoration's SKU
@@ -189,6 +191,7 @@ class User extends Base {
     // ─── Primary Guild / Clan ───────────────────────────────────────────────
 
     /**
+     * Guild whose tag is displayed by a user.
      * @typedef {Object} UserPrimaryGuild
      * @property {?Snowflake} identityGuildId  The id of the user's primary guild
      * @property {?boolean}   identityEnabled  Whether the user is displaying the primary guild's tag
@@ -205,8 +208,8 @@ class User extends Base {
         this.primaryGuild = {
           identityGuildId: data.primary_guild.identity_guild_id,
           identityEnabled: data.primary_guild.identity_enabled,
-          tag:             data.primary_guild.tag,
-          badge:           data.primary_guild.badge,
+          tag: data.primary_guild.tag,
+          badge: data.primary_guild.badge,
         };
       } else {
         this.primaryGuild = null;
@@ -218,6 +221,7 @@ class User extends Base {
     // ─── Collectibles ───────────────────────────────────────────────────────
 
     /**
+     * Colors of a nameplate.
      * @typedef {Object} NameplatePalette
      * @property {string} [backgroundPrimary]   Primary background color
      * @property {string} [backgroundSecondary] Secondary background color
@@ -227,6 +231,7 @@ class User extends Base {
      */
 
     /**
+     * Nameplate of a user.
      * @typedef {Object} NameplateData
      * @property {Snowflake}        skuId   The id of the nameplate's SKU
      * @property {string}           asset   The nameplate's asset path
@@ -235,6 +240,7 @@ class User extends Base {
      */
 
     /**
+     * Collectibles equipped by a user.
      * @typedef {Object} Collectibles
      * @property {?NameplateData} nameplate The user's nameplate data
      */
@@ -247,9 +253,9 @@ class User extends Base {
          */
         this.collectibles = {
           nameplate: {
-            skuId:   data.collectibles.nameplate.sku_id,
-            asset:   data.collectibles.nameplate.asset,
-            label:   data.collectibles.nameplate.label,
+            skuId: data.collectibles.nameplate.sku_id,
+            asset: data.collectibles.nameplate.asset,
+            label: data.collectibles.nameplate.label,
             palette: data.collectibles.nameplate.palette,
           },
         };
@@ -287,6 +293,7 @@ class User extends Base {
     // ─── Premium (Nitro) ────────────────────────────────────────────────────
 
     /**
+     * Nitro subscription of a user.
      * @typedef {Object} PremiumInfo
      * @property {?number} type  The Nitro subscription type (1 = Classic, 2 = Nitro, 3 = Basic)
      * @property {?Date}   since The date the subscription started
@@ -326,6 +333,7 @@ class User extends Base {
     // ─── Profile Effect ─────────────────────────────────────────────────────
 
     /**
+     * Profile effect of a user.
      * @typedef {Object} ProfileEffect
      * @property {Snowflake} id        The effect's id
      * @property {Snowflake} skuId     The SKU id of the effect
@@ -338,8 +346,8 @@ class User extends Base {
        * @type {?ProfileEffect}
        */
       this.profileEffect = {
-        id:        data.user_profile.profile_effect.id,
-        skuId:     data.user_profile.profile_effect.sku_id,
+        id: data.user_profile.profile_effect.id,
+        skuId: data.user_profile.profile_effect.sku_id,
         expiresAt: data.user_profile.profile_effect.expires_at
           ? new Date(data.user_profile.profile_effect.expires_at)
           : null,
@@ -363,6 +371,7 @@ class User extends Base {
     // ─── Badges ─────────────────────────────────────────────────────────────
 
     /**
+     * Badge displayed on a user profile.
      * @typedef {Object} Badge
      * @property {string}  id          The badge identifier (e.g. `'premium_tenure_1_month_v2'`)
      * @property {string}  description Human-readable description of the badge
@@ -393,6 +402,7 @@ class User extends Base {
     // ─── Mutual guilds & friends ─────────────────────────────────────────────
 
     /**
+     * A guild shared with a user.
      * @typedef {Object} MutualGuild
      * @property {Snowflake} id   The guild's id
      * @property {?string}   nick The user's nickname in that guild
@@ -421,6 +431,7 @@ class User extends Base {
     // ─── Connected Accounts ──────────────────────────────────────────────────
 
     /**
+     * A third-party account linked to a user profile.
      * @typedef {Object} ConnectedAccount
      * @property {string}  type     The service type (e.g. `'spotify'`, `'github'`)
      * @property {string}  id       The account id on that service
@@ -660,7 +671,9 @@ class User extends Base {
   }
 
   /**
-   * @deprecated Use `guildTagBadgeURL()` instead
+   * A link to the user's guild tag badge.
+   * @returns {?string}
+   * @deprecated Use {@link User#guildTagBadgeURL} instead
    */
   clanBadgeURL() {
     return this.guildTagBadgeURL();
@@ -711,10 +724,10 @@ class User extends Base {
   getProfile(guildId) {
     return this.client.api.users(this.id).profile.get({
       query: {
-        with_mutual_guilds:        true,
-        with_mutual_friends:       true,
+        with_mutual_guilds: true,
+        with_mutual_friends: true,
         with_mutual_friends_count: true,
-        guild_id:                  guildId,
+        guild_id: guildId,
       },
     });
   }
@@ -757,14 +770,14 @@ class User extends Base {
    */
   static get FONT_MAP() {
     return {
-      Sans:      11,
-      Tempo:     12,
-      Sakura:    3,
+      Sans: 11,
+      Tempo: 12,
+      Sakura: 3,
       JellyBean: 4,
-      Modern:    6,
-      Medieval:  7,
-      '8Bit':    8,
-      Vampire:   10,
+      Modern: 6,
+      Medieval: 7,
+      '8Bit': 8,
+      Vampire: 10,
     };
   }
 
@@ -776,11 +789,11 @@ class User extends Base {
    */
   static get EFFECT_MAP() {
     return {
-      Solid:    1,
+      Solid: 1,
       Gradient: 2,
-      Neon:     3,
-      Toon:     4,
-      Pop:      5,
+      Neon: 3,
+      Toon: 4,
+      Pop: 5,
     };
   }
 
@@ -809,32 +822,32 @@ class User extends Base {
   equals(user) {
     return (
       user &&
-      this.id                                  === user.id &&
-      this.username                            === user.username &&
-      this.discriminator                       === user.discriminator &&
-      this.globalName                          === user.globalName &&
-      this.avatar                              === user.avatar &&
-      this.flags?.bitfield                     === user.flags?.bitfield &&
-      this.banner                              === user.banner &&
-      this.accentColor                         === user.accentColor &&
-      this.bio                                 === user.bio &&
-      this.pronouns                            === user.pronouns &&
-      this.premiumType                         === user.premiumType &&
-      this.avatarDecorationData?.asset         === user.avatarDecorationData?.asset &&
-      this.avatarDecorationData?.skuId         === user.avatarDecorationData?.skuId &&
-      this.collectibles?.nameplate?.skuId      === user.collectibles?.nameplate?.skuId &&
-      this.collectibles?.nameplate?.asset      === user.collectibles?.nameplate?.asset &&
-      this.collectibles?.nameplate?.label      === user.collectibles?.nameplate?.label &&
-      this.collectibles?.nameplate?.palette    === user.collectibles?.nameplate?.palette &&
-      this.primaryGuild?.identityGuildId       === user.primaryGuild?.identityGuildId &&
-      this.primaryGuild?.identityEnabled       === user.primaryGuild?.identityEnabled &&
-      this.primaryGuild?.tag                   === user.primaryGuild?.tag &&
-      this.primaryGuild?.badge                 === user.primaryGuild?.badge &&
-      this.displayNameStyles?.fontId           === user.displayNameStyles?.fontId &&
-      this.displayNameStyles?.effectId         === user.displayNameStyles?.effectId &&
+      this.id === user.id &&
+      this.username === user.username &&
+      this.discriminator === user.discriminator &&
+      this.globalName === user.globalName &&
+      this.avatar === user.avatar &&
+      this.flags?.bitfield === user.flags?.bitfield &&
+      this.banner === user.banner &&
+      this.accentColor === user.accentColor &&
+      this.bio === user.bio &&
+      this.pronouns === user.pronouns &&
+      this.premiumType === user.premiumType &&
+      this.avatarDecorationData?.asset === user.avatarDecorationData?.asset &&
+      this.avatarDecorationData?.skuId === user.avatarDecorationData?.skuId &&
+      this.collectibles?.nameplate?.skuId === user.collectibles?.nameplate?.skuId &&
+      this.collectibles?.nameplate?.asset === user.collectibles?.nameplate?.asset &&
+      this.collectibles?.nameplate?.label === user.collectibles?.nameplate?.label &&
+      this.collectibles?.nameplate?.palette === user.collectibles?.nameplate?.palette &&
+      this.primaryGuild?.identityGuildId === user.primaryGuild?.identityGuildId &&
+      this.primaryGuild?.identityEnabled === user.primaryGuild?.identityEnabled &&
+      this.primaryGuild?.tag === user.primaryGuild?.tag &&
+      this.primaryGuild?.badge === user.primaryGuild?.badge &&
+      this.displayNameStyles?.fontId === user.displayNameStyles?.fontId &&
+      this.displayNameStyles?.effectId === user.displayNameStyles?.effectId &&
       JSON.stringify(this.displayNameStyles?.colors) === JSON.stringify(user.displayNameStyles?.colors) &&
-      this.profileEffect?.id                   === user.profileEffect?.id &&
-      JSON.stringify(this.themeColors)         === JSON.stringify(user.themeColors)
+      this.profileEffect?.id === user.profileEffect?.id &&
+      JSON.stringify(this.themeColors) === JSON.stringify(user.themeColors)
     );
   }
 
@@ -847,36 +860,37 @@ class User extends Base {
   _equals(user) {
     return (
       user &&
-      this.id            === user.id &&
-      this.username      === user.username &&
+      this.id === user.id &&
+      this.username === user.username &&
       this.discriminator === user.discriminator &&
-      this.globalName    === user.global_name &&
-      this.avatar        === user.avatar &&
+      this.globalName === user.global_name &&
+      this.avatar === user.avatar &&
       this.flags?.bitfield === user.public_flags &&
-      ('banner'       in user ? this.banner       === user.banner       : true) &&
-      ('accent_color' in user ? this.accentColor  === user.accent_color : true) &&
-      ('bio'          in user ? this.bio          === user.bio          : true) &&
-      ('pronouns'     in user ? this.pronouns     === user.pronouns     : true) &&
-      ('premium_type' in user ? this.premiumType  === user.premium_type : true) &&
+      ('banner' in user ? this.banner === user.banner : true) &&
+      ('accent_color' in user ? this.accentColor === user.accent_color : true) &&
+      ('bio' in user ? this.bio === user.bio : true) &&
+      ('pronouns' in user ? this.pronouns === user.pronouns : true) &&
+      ('premium_type' in user ? this.premiumType === user.premium_type : true) &&
       ('avatar_decoration_data' in user
-        ? this.avatarDecorationData?.asset  === user.avatar_decoration_data?.asset &&
-          this.avatarDecorationData?.skuId  === user.avatar_decoration_data?.sku_id
+        ? this.avatarDecorationData?.asset === user.avatar_decoration_data?.asset &&
+          this.avatarDecorationData?.skuId === user.avatar_decoration_data?.sku_id
         : true) &&
       ('collectibles' in user
-        ? this.collectibles?.nameplate?.skuId   === user.collectibles?.nameplate?.sku_id &&
-          this.collectibles?.nameplate?.asset   === user.collectibles?.nameplate?.asset &&
-          this.collectibles?.nameplate?.label   === user.collectibles?.nameplate?.label &&
+        ? this.collectibles?.nameplate?.skuId === user.collectibles?.nameplate?.sku_id &&
+          this.collectibles?.nameplate?.asset === user.collectibles?.nameplate?.asset &&
+          this.collectibles?.nameplate?.label === user.collectibles?.nameplate?.label &&
           this.collectibles?.nameplate?.palette === user.collectibles?.nameplate?.palette
         : true) &&
       ('primary_guild' in user
         ? this.primaryGuild?.identityGuildId === user.primary_guild?.identity_guild_id &&
           this.primaryGuild?.identityEnabled === user.primary_guild?.identity_enabled &&
-          this.primaryGuild?.tag             === user.primary_guild?.tag &&
-          this.primaryGuild?.badge           === user.primary_guild?.badge
+          this.primaryGuild?.tag === user.primary_guild?.tag &&
+          this.primaryGuild?.badge === user.primary_guild?.badge
         : true) &&
       ('display_name_styles' in user
-        ? this.displayNameStyles?.fontId   === (user.display_name_styles?.font_id ?? user.display_name_styles?.fontId) &&
-          this.displayNameStyles?.effectId === (user.display_name_styles?.effect_id ?? user.display_name_styles?.effectId) &&
+        ? this.displayNameStyles?.fontId === (user.display_name_styles?.font_id ?? user.display_name_styles?.fontId) &&
+          this.displayNameStyles?.effectId ===
+            (user.display_name_styles?.effect_id ?? user.display_name_styles?.effectId) &&
           JSON.stringify(this.displayNameStyles?.colors) === JSON.stringify(user.display_name_styles?.colors)
         : true)
     );
@@ -895,19 +909,19 @@ class User extends Base {
   toJSON(...props) {
     const json = super.toJSON(
       {
-        createdTimestamp:  true,
-        defaultAvatarURL:  true,
-        hexAccentColor:    true,
-        tag:               true,
-        displayName:       true,
-        nitro:             true,
+        createdTimestamp: true,
+        defaultAvatarURL: true,
+        hexAccentColor: true,
+        tag: true,
+        displayName: true,
+        nitro: true,
       },
       ...props,
     );
-    json.avatarURL          = this.avatarURL();
-    json.displayAvatarURL   = this.displayAvatarURL();
-    json.bannerURL          = this.banner ? this.bannerURL() : this.banner;
-    json.guildTagBadgeURL   = this.guildTagBadgeURL();
+    json.avatarURL = this.avatarURL();
+    json.displayAvatarURL = this.displayAvatarURL();
+    json.bannerURL = this.banner ? this.bannerURL() : this.banner;
+    json.guildTagBadgeURL = this.guildTagBadgeURL();
     json.avatarDecorationURL = this.avatarDecorationURL();
     return json;
   }

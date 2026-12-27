@@ -37,7 +37,7 @@ class ApplicationCommandManager extends CachedManager {
    * The APIRouter path to the commands
    * @param {Snowflake} [options.id] The application command's id
    * @param {Snowflake} [options.guildId] The guild's id to use in the path,
-   * ignored when using a {@link GuildApplicationCommandManager}
+   * ignored when using a `guild.commands`
    * @returns {Object}
    * @private
    */
@@ -72,7 +72,7 @@ class ApplicationCommandManager extends CachedManager {
    * Options used to fetch Application Commands from Discord
    * @typedef {BaseFetchOptions} FetchApplicationCommandOptions
    * @property {Snowflake} [guildId] The guild's id to fetch commands for, for when the guild is not cached
-   * @property {LocaleString} [locale] The locale to use when fetching this command
+   * @property {Locale} [locale] The locale to use when fetching this command
    * @property {boolean} [withLocalizations] Whether to fetch all localization data
    */
 
@@ -117,7 +117,7 @@ class ApplicationCommandManager extends CachedManager {
    * Creates an application command.
    * @param {ApplicationCommandDataResolvable} command The command
    * @param {Snowflake} [guildId] The guild's id to create this command in,
-   * ignored when using a {@link GuildApplicationCommandManager}
+   * ignored when using a `guild.commands`
    * @returns {Promise<ApplicationCommand>}
    * @example
    * // Create a new command
@@ -139,7 +139,7 @@ class ApplicationCommandManager extends CachedManager {
    * Sets all the commands for this application or guild.
    * @param {ApplicationCommandDataResolvable[]} commands The commands
    * @param {Snowflake} [guildId] The guild's id to create the commands in,
-   * ignored when using a {@link GuildApplicationCommandManager}
+   * ignored when using a `guild.commands`
    * @returns {Promise<Collection<Snowflake, ApplicationCommand>>}
    * @example
    * // Set all commands to just this one
@@ -169,7 +169,7 @@ class ApplicationCommandManager extends CachedManager {
    * @param {ApplicationCommandResolvable} command The command to edit
    * @param {Partial<ApplicationCommandDataResolvable>} data The data to update the command with
    * @param {Snowflake} [guildId] The guild's id where the command registered,
-   * ignored when using a {@link GuildApplicationCommandManager}
+   * ignored when using a `guild.commands`
    * @returns {Promise<ApplicationCommand>}
    * @example
    * // Edit an existing command
@@ -193,7 +193,7 @@ class ApplicationCommandManager extends CachedManager {
    * Deletes an application command.
    * @param {ApplicationCommandResolvable} command The command to delete
    * @param {Snowflake} [guildId] The guild's id where the command is registered,
-   * ignored when using a {@link GuildApplicationCommandManager}
+   * ignored when using a `guild.commands`
    * @returns {Promise<?ApplicationCommand>}
    * @example
    * // Delete a command

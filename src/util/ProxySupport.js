@@ -19,7 +19,7 @@ const { ciphers } = require('./Constants');
 
 /**
  * Normalise une entrée proxy brute en URL exploitable.
- * @param {string} raw
+ * @param {string} raw Proxy, as an URL or `host:port:user:password`
  * @returns {?string}
  */
 function normalizeProxyUrl(raw) {
@@ -40,8 +40,8 @@ function isSocks(url) {
 
 /**
  * Agent http(s) pour la WebSocket `ws` (option `agent`).
- * @param {string} proxyUrl
- * @returns {?import('node:http').Agent}
+ * @param {string} proxyUrl URL of the proxy
+ * @returns {?Agent}
  */
 function createWebSocketAgent(proxyUrl) {
   const url = normalizeProxyUrl(proxyUrl);
@@ -56,8 +56,8 @@ function createWebSocketAgent(proxyUrl) {
 
 /**
  * Dispatcher undici pour le REST (option `dispatcher` de fetch).
- * @param {string} proxyUrl
- * @returns {?import('undici').Dispatcher}
+ * @param {string} proxyUrl URL of the proxy
+ * @returns {?Dispatcher}
  */
 function createRestDispatcher(proxyUrl) {
   const url = normalizeProxyUrl(proxyUrl);

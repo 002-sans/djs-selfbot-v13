@@ -18,27 +18,21 @@ const client = new Client();
 client.on('ready', async () => {
   console.log(`${client.user.username} is ready!`);
   const channel = client.channels.cache.get('voice_channel');
-  const connection = await client.voice.joinChannel(channel, {
-    selfMute: true,
-    selfDeaf: true,
-    selfVideo: false,
-    videoCodec: 'H264',
-  });
-  const stream = await connection.createStreamConnection();
   const input = 'http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4';
-  const dispatcher = stream.playVideo(input, {
+
+  // Use `streamLink` instead for a Go Live
+  const voice = await client.voice.joinVoice(channel, {
+    mute: true,
+    deaf: true,
+    videoLink: input,
     fps: 60,
     bitrate: 4000,
   });
-  const dispatcher2 = stream.playAudio(input);
+  console.log('video is now playing!');
 
-  dispatcher.on('start', () => console.log('video is now playing!'));
-  dispatcher.on('finish', () => console.log('video has finished playing!'));
-  dispatcher.on('error', console.error);
-
-  dispatcher2.on('start', () => console.log('audio is now playing!'));
-  dispatcher2.on('finish', () => console.log('audio has finished playing!'));
-  dispatcher2.on('error', console.error);
+  setTimeout(() => {
+    voice.disconnect();
+  }, 120_000);
 });
 
 client.login('token');

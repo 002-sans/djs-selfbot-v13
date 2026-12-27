@@ -6,6 +6,7 @@ const { Events } = require('../util/Constants');
 const { InteractionTypes, MessageComponentTypes } = require('../util/Constants');
 
 /**
+ * Options for an {@link InteractionCollector}.
  * @typedef {CollectorOptions} InteractionCollectorOptions
  * @property {TextBasedChannelsResolvable} [channel] The channel to listen to interactions from
  * @property {MessageComponentType} [componentType] The type of component to listen for

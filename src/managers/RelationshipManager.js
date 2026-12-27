@@ -20,10 +20,12 @@ class RelationshipManager extends BaseManager {
      */
     this.cache = new Collection();
     /**
+     * Nicknames given to the friends, by user id
      * @type {Collection<Snowflake, string>}
      */
     this.friendNicknames = new Collection();
     /**
+     * Dates on which the relationships started, by user id
      * @type {Collection<Snowflake, Date>}
      */
     this.sinceCache = new Collection();
@@ -79,6 +81,7 @@ class RelationshipManager extends BaseManager {
   }
 
   /**
+   * JSON representation of a relationship.
    * @typedef {Object} RelationshipJSONData
    * @property {Snowflake} id The ID of the target user
    * @property {RelationshipType} type The type of relationship

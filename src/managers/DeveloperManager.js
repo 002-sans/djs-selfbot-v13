@@ -10,10 +10,6 @@ const DataResolver = require('../util/DataResolver');
  * @extends {BaseManager}
  */
 class DeveloperManager extends BaseManager {
-  constructor(client) {
-    super(client);
-  }
-
   /**
    * Fetches all applications owned by the current user
    * @param {boolean} [withTeamApplications=true] Whether to include team applications
@@ -64,6 +60,19 @@ class DeveloperManager extends BaseManager {
   }
 
   /**
+   * Data for editing an application.
+   * @typedef {Object} ApplicationEditData
+   * @property {string} [name] Name of the application
+   * @property {string} [description] Description of the application
+   * @property {?(BufferResolvable|Base64Resolvable)} [icon] Icon of the application
+   * @property {string[]} [tags] Tags of the application (max 5)
+   * @property {?string} [interactionsEndpointUrl] URL receiving the interactions
+   * @property {?string} [roleConnectionsVerificationUrl] URL for the verification of the linked roles
+   * @property {?string} [termsOfServiceUrl] URL of the terms of service
+   * @property {?string} [privacyPolicyUrl] URL of the privacy policy
+   */
+
+  /**
    * Edits an application
    * @param {Snowflake} applicationId The ID of the application to edit
    * @param {ApplicationEditData} data The data to edit the application with
@@ -80,13 +89,15 @@ class DeveloperManager extends BaseManager {
    */
   async edit(applicationId, data) {
     const _data = {};
-    
+
     if (data.name) _data.name = data.name;
     if (data.description !== undefined) _data.description = data.description;
     if (data.icon !== undefined) _data.icon = await DataResolver.resolveImage(data.icon);
     if (data.tags) _data.tags = data.tags;
     if (data.interactionsEndpointUrl !== undefined) _data.interactions_endpoint_url = data.interactionsEndpointUrl;
-    if (data.roleConnectionsVerificationUrl !== undefined) _data.role_connections_verification_url = data.roleConnectionsVerificationUrl;
+    if (data.roleConnectionsVerificationUrl !== undefined) {
+      _data.role_connections_verification_url = data.roleConnectionsVerificationUrl;
+    }
     if (data.termsOfServiceUrl !== undefined) _data.terms_of_service_url = data.termsOfServiceUrl;
     if (data.privacyPolicyUrl !== undefined) _data.privacy_policy_url = data.privacyPolicyUrl;
 
@@ -171,15 +182,15 @@ class DeveloperManager extends BaseManager {
   async addTag(applicationId, tag) {
     const app = await this.fetch(applicationId);
     const currentTags = app.tags || [];
-    
+
     if (currentTags.includes(tag)) {
       throw new Error('Tag already exists');
     }
-    
+
     if (currentTags.length >= 5) {
       throw new Error('Maximum of 5 tags allowed');
     }
-    
+
     const newTags = [...currentTags, tag];
     return this.edit(applicationId, { tags: newTags });
   }
@@ -198,11 +209,11 @@ class DeveloperManager extends BaseManager {
   async delTag(applicationId, tag) {
     const app = await this.fetch(applicationId);
     const currentTags = app.tags || [];
-    
+
     if (!currentTags.includes(tag)) {
       throw new Error('Tag does not exist');
     }
-    
+
     const newTags = currentTags.filter(t => t !== tag);
     return this.edit(applicationId, { tags: newTags });
   }

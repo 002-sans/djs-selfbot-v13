@@ -70,6 +70,7 @@ class Role extends Base {
     }
 
     /**
+     * Colors of a role.
      * @typedef {Object} RoleColors
      * @property {number} primaryColor The primary color of the role
      * @property {?number} secondaryColor The secondary color of the role.

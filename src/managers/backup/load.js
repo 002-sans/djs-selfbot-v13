@@ -1,8 +1,7 @@
 'use strict';
 
-const Permissions = require('../../util/Permissions');
-const { loadCategory, loadChannel } = require('./util');
-const { resolveBackupPacing, runInBackupBatches, runBackupChannelRestore } = require('./pacing');
+const { Buffer } = require('node:buffer');
+const { setTimeout } = require('node:timers');
 const {
   TEMP_COMMUNITY_HOLD_CHANNEL,
   isCommunityEnabled,
@@ -11,11 +10,14 @@ const {
   getCommunityReservedNames,
   applyCommunityChannelType,
 } = require('./community');
+const { resolveBackupPacing, runInBackupBatches, runBackupChannelRestore } = require('./pacing');
+const { loadCategory, loadChannel } = require('./util');
+const Permissions = require('../../util/Permissions');
 
 /**
  * Restores the guild configuration
- * @param {import('../../structures/Guild').Guild} guild
- * @param {Object} backupData
+ * @param {Guild} guild The guild
+ * @param {Object} backupData Data of the backup
  * @returns {Promise<void>}
  */
 async function loadConfig(guild, backupData) {
@@ -54,8 +56,9 @@ async function loadConfig(guild, backupData) {
 
 /**
  * Restore the guild roles
- * @param {import('../../structures/Guild').Guild} guild
- * @param {Object} backupData
+ * @param {Guild} guild The guild
+ * @param {Object} backupData Data of the backup
+ * @param {Object} [options={}] Restore options
  * @returns {Promise<void>}
  */
 async function loadRoles(guild, backupData, options = {}) {
@@ -82,10 +85,11 @@ async function loadRoles(guild, backupData, options = {}) {
 }
 
 /**
- * Restore the guild channels
- * @param {import('../../structures/Guild').Guild} guild
- * @param {Object} backupData
- * @param {Object} options
+ * Set the community channels, then delete the temporary channel
+ * @param {Guild} guild The guild
+ * @param {Object} backupData Data of the backup
+ * @param {Map<string, Object>} communityChannelMap Restored community channels
+ * @param {?GuildChannel} terminalHold Temporary channel to delete
  * @returns {Promise<void>}
  */
 async function finalizeCommunityHold(guild, backupData, communityChannelMap, terminalHold) {
@@ -103,9 +107,7 @@ async function finalizeCommunityHold(guild, backupData, communityChannelMap, ter
 
   for (const { channel, meta } of communityChannelMap.values()) {
     if (!channel) continue;
-    const parent =
-      meta.parent &&
-      guild.channels.cache.find(c => c.type === 'GUILD_CATEGORY' && c.name === meta.parent);
+    const parent = meta.parent && guild.channels.cache.find(c => c.type === 'GUILD_CATEGORY' && c.name === meta.parent);
     if (parent) await channel.setParent(parent, { lockPermissions: false }).catch(() => {});
     else if (channel.parentId) await channel.setParent(null, { lockPermissions: false }).catch(() => {});
     if (meta.position != null) await channel.setPosition(Number(meta.position)).catch(() => {});
@@ -114,6 +116,13 @@ async function finalizeCommunityHold(guild, backupData, communityChannelMap, ter
   if (terminalHold) await terminalHold.delete().catch(() => {});
 }
 
+/**
+ * Restore the guild channels
+ * @param {Guild} guild The guild
+ * @param {Object} backupData Data of the backup
+ * @param {Object} options Options
+ * @returns {Promise<void>}
+ */
 async function loadChannels(guild, backupData, options) {
   const pacing = resolveBackupPacing(guild, {
     ...options,
@@ -127,7 +136,7 @@ async function loadChannels(guild, backupData, options) {
   const communityChannelMap = new Map();
   let terminalHold = null;
 
-  /** @type {Array<{ type: 'category' | 'channel', run: () => Promise<unknown> }>} */
+  /** @type {Array<Object>} */
   const items = [];
 
   const useCommunityHold = isCommunityEnabled(backupData) && reserved.size > 0;
@@ -196,43 +205,41 @@ async function loadChannels(guild, backupData, options) {
 
 /**
  * Restore the afk configuration
- * @param {import('../../structures/Guild').Guild} guild
- * @param {Object} backupData
+ * @param {Guild} guild The guild
+ * @param {Object} backupData Data of the backup
  * @returns {Promise<void>}
  */
 async function loadAFK(guild, backupData) {
   if (!backupData.afk) return;
 
   await Promise.all([
-    guild.setAFKChannel(
-      guild.channels.cache.find(ch => ch.name === backupData.afk.name && ch.type === 'GUILD_VOICE'),
-    ),
+    guild.setAFKChannel(guild.channels.cache.find(ch => ch.name === backupData.afk.name && ch.type === 'GUILD_VOICE')),
     guild.setAFKTimeout(backupData.afk.timeout),
   ]);
 }
 
 /**
  * Restore guild emojis
- * @param {import('../../structures/Guild').Guild} guild
- * @param {Object} backupData
+ * @param {Guild} guild The guild
+ * @param {Object} backupData Data of the backup
+ * @param {Object} [options={}] Restore options
  * @returns {Promise<void>}
  */
 async function loadEmojis(guild, backupData, options = {}) {
   const pacing = resolveBackupPacing(guild, options);
-  const tasks = backupData.emojis.map(
-    emoji => () => {
-      if (emoji.url) return guild.emojis.create(emoji.url, emoji.name);
-      if (emoji.base64) return guild.emojis.create(Buffer.from(emoji.base64, 'base64'), emoji.name);
-      return Promise.resolve();
-    },
-  );
+  const tasks = backupData.emojis.map(emoji => () => {
+    if (emoji.url) return guild.emojis.create(emoji.url, emoji.name);
+    if (emoji.base64) return guild.emojis.create(Buffer.from(emoji.base64, 'base64'), emoji.name);
+    return Promise.resolve();
+  });
   await runInBackupBatches(tasks, pacing);
 }
 
 /**
  * Restore guild bans
- * @param {import('../../structures/Guild').Guild} guild
- * @param {Object} backupData
+ * @param {Guild} guild The guild
+ * @param {Object} backupData Data of the backup
+ * @param {Object} [options={}] Restore options
  * @returns {Promise<void>}
  */
 async function loadBans(guild, backupData, options = {}) {
@@ -248,8 +255,8 @@ async function loadBans(guild, backupData, options = {}) {
 
 /**
  * Restore embed channel configuration
- * @param {import('../../structures/Guild').Guild} guild
- * @param {Object} backupData
+ * @param {Guild} guild The guild
+ * @param {Object} backupData Data of the backup
  * @returns {Promise<void>}
  */
 async function loadEmbedChannel(guild, backupData) {
@@ -274,8 +281,8 @@ async function loadEmbedChannel(guild, backupData) {
 
 /**
  * Restore community settings
- * @param {import('../../structures/Guild').Guild} guild
- * @param {Object} backupData
+ * @param {Guild} guild The guild
+ * @param {Object} backupData Data of the backup
  * @returns {Promise<void>}
  */
 async function loadCommunity(guild, backupData) {
@@ -283,14 +290,13 @@ async function loadCommunity(guild, backupData) {
   if (backupData._communityRestoredViaHold) return;
 
   const rulesChannelData =
-    backupData.channels.categories.find(c => c.children.find(ch => ch.rulesChannel))?.children.find(
-      ch => ch.rulesChannel,
-    ) || backupData.channels.others.find(c => c.rulesChannel);
+    backupData.channels.categories
+      .find(c => c.children.find(ch => ch.rulesChannel))
+      ?.children.find(ch => ch.rulesChannel) || backupData.channels.others.find(c => c.rulesChannel);
   const publicUpdatesChannelData =
     backupData.channels.categories
       .find(c => c.children.find(ch => ch.publicUpdatesChannel))
-      ?.children.find(ch => ch.publicUpdatesChannel) ||
-    backupData.channels.others.find(c => c.publicUpdatesChannel);
+      ?.children.find(ch => ch.publicUpdatesChannel) || backupData.channels.others.find(c => c.publicUpdatesChannel);
 
   try {
     const isCommunityEnabled = guild.features.includes('COMMUNITY');
@@ -304,10 +310,7 @@ async function loadCommunity(guild, backupData) {
         publicUpdatesChannelData &&
         guild.channels.cache
           .filter(
-            ch =>
-              ch.name === publicUpdatesChannelData.name &&
-              ch.type === 'GUILD_TEXT' &&
-              ch.id !== rulesChannel?.id,
+            ch => ch.name === publicUpdatesChannelData.name && ch.type === 'GUILD_TEXT' && ch.id !== rulesChannel?.id,
           )
           .first();
 
@@ -319,11 +322,9 @@ async function loadCommunity(guild, backupData) {
       const currentRulesChannel = guild.rulesChannel;
       const currentPublicUpdatesChannel = guild.publicUpdatesChannel;
 
-      const newRulesChannel =
-        rulesChannelData && guild.channels.cache.find(ch => ch.name === rulesChannelData.name);
+      const newRulesChannel = rulesChannelData && guild.channels.cache.find(ch => ch.name === rulesChannelData.name);
       const newPublicUpdatesChannel =
-        publicUpdatesChannelData &&
-        guild.channels.cache.find(ch => ch.name === publicUpdatesChannelData.name);
+        publicUpdatesChannelData && guild.channels.cache.find(ch => ch.name === publicUpdatesChannelData.name);
 
       const rulesChannelChanged = newRulesChannel && currentRulesChannel?.id !== newRulesChannel.id;
       const updatesChannelChanged =
@@ -345,8 +346,8 @@ async function loadCommunity(guild, backupData) {
 
 /**
  * Restore role channel permissions
- * @param {import('../../structures/Guild').Guild} guild
- * @param {Object} backupData
+ * @param {Guild} guild The guild
+ * @param {Object} backupData Data of the backup
  * @returns {Promise<void>}
  */
 async function loadRoleChannelPermissions(guild, backupData) {

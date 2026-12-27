@@ -384,7 +384,7 @@ class ThreadChannel extends Channel {
    * thread.setAutoArchiveDuration(60)
    *   .then(newThread => {
    *     console.log(`Thread will now archive after ${newThread.autoArchiveDuration} minutes of inactivity`);
-   *    });
+   *   })
    *   .catch(console.error);
    */
   setAutoArchiveDuration(autoArchiveDuration, reason) {

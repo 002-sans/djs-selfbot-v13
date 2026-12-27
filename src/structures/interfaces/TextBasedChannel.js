@@ -102,6 +102,14 @@ class TextBasedChannel {
    */
 
   /**
+   * Data that can be resolved to a text-based channel. This can be:
+   * * A text-based channel
+   * * A Snowflake
+   * @typedef {TextBasedChannels|Snowflake} TextBasedChannelResolvable
+   */
+
+  /**
+   * Options for forwarding a message.
    * @typedef {Object} ForwardOptions
    * @property {MessageResolvable} message The originating message
    * @property {TextBasedChannelResolvable} [channel] The channel of the originating message
@@ -136,6 +144,7 @@ class TextBasedChannel {
    */
 
   /**
+   * A file to send with a message.
    * @typedef {Object} FileOptions
    * @property {BufferResolvable} attachment File to attach
    * @property {string} [name='file.jpg'] Filename of the attachment
@@ -382,6 +391,20 @@ class TextBasedChannel {
     return Util.awaitInteraction(this.client.api.interactions.post({ data: body, usePayloadJSON: true }), result);
   }
 
+  /**
+   * Options for searching messages in a channel.
+   * @typedef {Object} ChannelSearchOptions
+   * @property {Snowflake} [authorId] Only messages sent by this user
+   * @property {Snowflake} [mentions] Only messages mentioning this user
+   * @property {string[]} [has=[]] Only messages containing: `image`, `video`, `link`, `embed`, `sound`, `poll`,
+   * `sticker` or `snapshot`
+   * @property {boolean} [pinned] Only pinned messages when `true`
+   * @property {string} [sortBy='timestamp'] `timestamp` or `relevance`
+   * @property {string} [sortOrder='desc'] `desc` or `asc`
+   * @property {number} [offset=0] Number of results to skip
+   * @property {number} [limit] Maximum number of messages to keep from the page of results
+   * @property {string|Date} [maxTime] Only messages sent before this date
+   */
 
   /**
    * Search for messages in this channel
@@ -390,10 +413,10 @@ class TextBasedChannel {
    * @example
    * // Search for messages by author
    * channel.search({ authorId: '123456789012345678' });
-   * 
+   *
    * // Search for messages with images
    * channel.search({ has: ['image'] });
-   * 
+   *
    * // Search for pinned messages
    * channel.search({ pinned: true });
    */
@@ -407,13 +430,13 @@ class TextBasedChannel {
       sortOrder = 'desc',
       offset = 0,
       limit,
-      maxTime
+      maxTime,
     } = options;
 
     const query = {
       sort_by: sortBy,
       sort_order: sortOrder,
-      offset: offset
+      offset: offset,
     };
 
     if (maxTime) {
@@ -425,7 +448,7 @@ class TextBasedChannel {
     if (authorId) query.author_id = authorId;
     if (mentions) query.mentions = mentions;
     if (pinned) query.pinned = true;
-    
+
     for (const hasType of has) {
       if (!query.has) query.has = [];
       query.has.push(hasType);
@@ -433,15 +456,16 @@ class TextBasedChannel {
 
     if (this.guild) query.channel_id = this.id;
 
-    const endpoint = this.guild 
+    const endpoint = this.guild
       ? this.client.api.guilds(this.guild.id).messages.search
       : this.client.api.channels(this.id).messages.search;
 
     const data = await endpoint.get({ query });
-    
-    if (limit && data.messages) 
+
+    if (limit && data.messages) {
       data.messages = data.messages.flat().slice(0, limit);
-    
+    }
+
     return data;
   }
 

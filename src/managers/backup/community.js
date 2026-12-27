@@ -7,7 +7,7 @@ const TEMP_COMMUNITY_HOLD_CHANNEL = 'terminal';
 const TEMP_COMMUNITY_CATEGORY_NAME = '︲djs-backup-community-hold';
 
 /**
- * @param {object} backupData
+ * @param {Object} backupData Data of the backup
  * @returns {boolean}
  */
 function isCommunityEnabled(backupData) {
@@ -15,20 +15,16 @@ function isCommunityEnabled(backupData) {
 }
 
 /**
- * @param {object} channelData
+ * @param {Object} channelData Saved data of the channel
  * @returns {boolean}
  */
 function isCommunityChannelData(channelData) {
-  return !!(
-    channelData?.rulesChannel ||
-    channelData?.publicUpdatesChannel ||
-    channelData?.safetyAlertsChannel
-  );
+  return !!(channelData?.rulesChannel || channelData?.publicUpdatesChannel || channelData?.safetyAlertsChannel);
 }
 
 /**
- * @param {object | undefined} channels
- * @returns {object[]}
+ * @param {Object | undefined} channels Saved channels
+ * @returns {Object[]}
  */
 function flattenChannelData(channels) {
   const out = [];
@@ -45,8 +41,8 @@ function flattenChannelData(channels) {
 }
 
 /**
- * @param {object} backupData
- * @returns {object[]}
+ * @param {Object} backupData Data of the backup
+ * @returns {Object[]}
  */
 function collectCommunityChannelData(backupData) {
   if (!isCommunityEnabled(backupData)) return [];
@@ -54,7 +50,7 @@ function collectCommunityChannelData(backupData) {
 }
 
 /**
- * @param {object} backupData
+ * @param {Object} backupData Data of the backup
  * @returns {Set<string>}
  */
 function getCommunityReservedNames(backupData) {
@@ -67,9 +63,9 @@ function getCommunityReservedNames(backupData) {
 
 /**
  * Applique le type Communauté Discord au salon fraîchement créé (rules / annonces / alertes).
- * @param {import('../../structures/Guild').Guild} guild
- * @param {import('../../structures/GuildChannel')} channel
- * @param {object} channelData
+ * @param {Guild} guild The guild
+ * @param {GuildChannel} channel The channel
+ * @param {Object} channelData Saved data of the channel
  */
 async function applyCommunityChannelType(guild, channel, channelData) {
   if (!channel || !channelData) return;

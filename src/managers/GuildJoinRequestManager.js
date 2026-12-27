@@ -29,6 +29,13 @@ class GuildJoinRequestManager extends CachedManager {
   }
 
   /**
+   * Data that can be resolved to a GuildJoinRequest object. This can be:
+   * * A GuildJoinRequest
+   * * A Snowflake
+   * @typedef {GuildJoinRequest|Snowflake} GuildJoinRequestResolvable
+   */
+
+  /**
    * Resolves a {@link GuildJoinRequestResolvable} to a {@link GuildJoinRequest} object.
    * @param {GuildJoinRequestResolvable} request The join request to resolve
    * @returns {?GuildJoinRequest}

@@ -40,6 +40,7 @@ class MessagePayload {
     this.data = null;
 
     /**
+     * A resolved file, ready to be sent to the API.
      * @typedef {Object} MessageFile
      * @property {Buffer|string|Stream} attachment The original attachment that generated this file
      * @property {string} name The name of this file
@@ -178,7 +179,10 @@ class MessagePayload {
       if (guild && !this.isWebhook) {
         const permissions = this.target.channel?.permissionsFor(this.target.client.user);
         if (permissions) {
-          if (allowedMentions.parse?.includes('everyone') && !permissions.has(Permissions.FLAGS.MENTION_EVERYONE, false)) {
+          if (
+            allowedMentions.parse?.includes('everyone') &&
+            !permissions.has(Permissions.FLAGS.MENTION_EVERYONE, false)
+          ) {
             allowedMentions.parse = allowedMentions.parse.filter(p => p !== 'everyone');
           }
         }

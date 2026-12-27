@@ -1,10 +1,12 @@
 'use strict';
 
+const { setTimeout } = require('node:timers');
+const StageChannel = require('../../structures/StageChannel');
 const { Events, Opcodes } = require('../../util/Constants');
 const Util = require('../../util/Util');
-const StageChannel = require('../../structures/StageChannel');
 
 /**
+ * Options for {@link ClientVoiceManager#joinVoice}.
  * @typedef {Object} JoinVoiceData
  * @property {boolean} [mute=false] Self mute
  * @property {boolean} [deaf=false] Self deaf
@@ -24,7 +26,7 @@ const StageChannel = require('../../structures/StageChannel');
 /**
  * Normalizes joinVoice data.
  * @param {JoinVoiceData} [data={}] Options
- * @returns {object}
+ * @returns {Object}
  */
 function normalizeData(data = {}) {
   return {
@@ -46,7 +48,7 @@ function normalizeData(data = {}) {
 
 /**
  * Builds a Discord stream key for a voice channel.
- * @param {import('../../structures/Channel')} channel Voice channel
+ * @param {Channel} channel Voice channel
  * @param {string} userId User id
  * @returns {string}
  */
@@ -59,10 +61,10 @@ function getStreamKey(channel, userId) {
 
 /**
  * Waits for the client's voice state to match a predicate.
- * @param {import('../Client')} client Discord client
- * @param {(voiceState: import('../../structures/VoiceState')) => boolean} predicate Predicate
+ * @param {Client} client Discord client
+ * @param {Function} predicate Predicate
  * @param {number} [timeout=10_000] Timeout in milliseconds
- * @returns {Promise<import('../../structures/VoiceState')>}
+ * @returns {Promise<VoiceState>}
  */
 function waitForSelfVoiceState(client, predicate, timeout = 10_000) {
   return new Promise((resolve, reject) => {
@@ -94,8 +96,8 @@ function waitForSelfVoiceState(client, predicate, timeout = 10_000) {
  */
 class VoiceSession {
   /**
-   * @param {import('./ClientVoiceManager')} voiceManager Voice manager
-   * @param {import('../../structures/Channel')} channel Voice channel
+   * @param {ClientVoiceManager} voiceManager Voice manager
+   * @param {Channel} channel Voice channel
    * @param {JoinVoiceData} [data={}] Initial options
    */
   constructor(voiceManager, channel, data = {}) {
@@ -118,9 +120,15 @@ class VoiceSession {
     this._audioBitrate = normalized.audioBitrate;
     this._audio = normalized.audio;
 
-    /** @type {import('./VoiceConnection')|null} */
+    /**
+     * UDP voice connection, `null` as long as no media link is used
+     * @type {?VoiceConnection}
+     */
     this.connection = null;
-    /** @type {import('./VoiceConnection').StreamConnection|null} */
+    /**
+     * UDP connection of the Go Live, `null` as long as no stream link is used
+     * @type {?StreamConnection}
+     */
     this.streamConnection = null;
 
     this._streamVideoDispatcher = null;
@@ -170,7 +178,7 @@ class VoiceSession {
   async _connect() {
     if (this._udp) {
       await this._connectUdp();
-      if (this._stream || this._streamLink) {
+      if (this._streaming || this._streamLink) {
         await this._ensureStreamConnection();
       }
       if (this._streamLink) {
@@ -223,7 +231,10 @@ class VoiceSession {
 
       connection = new VoiceConnection(this.voiceManager, this.channel);
       connection.on('debug', msg =>
-        this.client.emit('debug', `[VOICE (${this.channel.guild?.id || this.channel.id}:${connection.status})]: ${msg}`),
+        this.client.emit(
+          'debug',
+          `[VOICE (${this.channel.guild?.id || this.channel.id}:${connection.status})]: ${msg}`,
+        ),
       );
       connection.authenticate({
         self_mute: this._mute,
@@ -420,7 +431,7 @@ class VoiceSession {
    * Builds shared ffmpeg play options.
    * @param {string} url Media url/path
    * @param {number} seekSec Seek offset in seconds
-   * @returns {{ videoOptions: object, audioOptions: object }}
+   * @returns {{ videoOptions: Object, audioOptions: Object }}
    * @private
    */
   _mediaOptions(url, seekSec = 0) {
