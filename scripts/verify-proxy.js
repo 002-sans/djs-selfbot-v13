@@ -11,8 +11,8 @@
  */
 
 const assert = require('node:assert');
-const P = require('../src/util/ProxySupport');
 const { Client } = require('../src');
+const P = require('../src/util/ProxySupport');
 
 let passed = 0;
 function ok(label) {
@@ -40,7 +40,7 @@ ok('createWebSocketAgent (http + socks)');
 
 // Dispatchers REST
 assert.strictEqual(P.createRestDispatcher('http://1.2.3.4:8080').constructor.name, 'ProxyAgent');
-assert.ok(P.createRestDispatcher('socks5://1.2.3.4:1080')); // undici Agent custom
+assert.ok(P.createRestDispatcher('socks5://1.2.3.4:1080')); // Undici Agent custom
 assert.strictEqual(P.createRestDispatcher(''), null);
 ok('createRestDispatcher (http + socks)');
 

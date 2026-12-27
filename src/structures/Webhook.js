@@ -279,7 +279,7 @@ class Webhook {
 
   /**
    * Options that can be passed into fetchMessage.
-   * @typedef {options} WebhookFetchMessageOptions
+   * @typedef {Object} WebhookFetchMessageOptions
    * @property {boolean} [cache=true] Whether to cache the message.
    * @property {Snowflake} [threadId] The id of the thread this message belongs to.
    * <info>For interaction webhooks, this property is ignored</info>

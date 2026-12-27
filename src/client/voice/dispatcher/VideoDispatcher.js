@@ -1,15 +1,15 @@
 'use strict';
 
+const { Buffer } = require('node:buffer');
 const BaseDispatcher = require('./BaseDispatcher');
 
 /**
  * The class that sends video packet data to the voice connection.
  * ```js
  * // Obtained using:
- * client.voice.joinChannel(channel).then(connection => {
- *   // You can play a file or a stream here:
- *   const dispatcher = connection.playVideo('/home/hydrabolt/video.mp4', { fps: 60, preset: 'ultrafast' });
- * });
+ * // A UDP connection is only opened when a media link is used:
+ * const voice = await client.voice.joinVoice(channel, { videoLink: '/home/hydrabolt/video.mp4', audio: false });
+ * const dispatcher = voice.connection.playVideo('/home/hydrabolt/video.mp4', { fps: 60 });
  * ```
  * @extends {BaseDispatcher}
  */
@@ -61,9 +61,7 @@ class VideoDispatcher extends BaseDispatcher {
   }
 
   shouldIncludeContentType(isLastPacket) {
-    return Boolean(
-      this.player.isScreenSharing && this._packetOpts?.isKeyframe && isLastPacket,
-    );
+    return Boolean(this.player.isScreenSharing && this._packetOpts?.isKeyframe && isLastPacket);
   }
 
   getExtensionWordCount(isLastPacket) {

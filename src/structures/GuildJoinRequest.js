@@ -97,9 +97,12 @@ class GuildJoinRequest extends Base {
    * @returns {Promise<GuildJoinRequest>}
    */
   async approuve() {
-    await this.client.api.guilds(this.guildId).requests.id(this.id).patch({
-      data: { action: 'APPROVED' },
-    });
+    await this.client.api
+      .guilds(this.guildId)
+      .requests.id(this.id)
+      .patch({
+        data: { action: 'APPROVED' },
+      });
     return this;
   }
 
@@ -109,9 +112,12 @@ class GuildJoinRequest extends Base {
    * @returns {Promise<GuildJoinRequest>}
    */
   async reject(reason) {
-    await this.client.api.guilds(this.guildId).requests.id(this.id).patch({
-      data: { action: 'REJECTED', rejection_reason: reason },
-    });
+    await this.client.api
+      .guilds(this.guildId)
+      .requests.id(this.id)
+      .patch({
+        data: { action: 'REJECTED', rejection_reason: reason },
+      });
     return this;
   }
 

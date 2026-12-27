@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Fixed
+
+- **ClientVoiceManager#joinVoice** — `stream: true` était ignoré avec un `videoLink` : le Go Live est maintenant ouvert.
+- **verify:builds** — le dernier test échouait avec `ECONNRESET`, car le script bloquait son propre serveur local.
+
+### Tooling
+
+- **npm test / npm run build** — configurations ESLint, Prettier, TypeScript et TSLint restaurées (les scripts en dépendent), et erreurs de lint corrigées. `endOfLine: auto` : pas de réécriture des fins de ligne sous Windows.
+
+### Docs
+
+- **npm run docs / docs:test** — `scripts/generate-docs.js` et `scripts/jsdoc-plugin.js`, qui manquaient au dépôt. Compatibles avec les versions récentes de Node.js et les types TypeScript dans la JSDoc.
+- **Guide** — `docs/voice.md` : `client.voice.joinVoice()`.
+- **Exemple** — `examples/ClientOptions.js` : options `device`, `secure` et `restart` expliquées.
+- **README et exemples** — `client.startStream()`, `joinWsVoice()` et `joinChannel()` n'existent plus : remplacés par `client.voice.joinVoice()`.
+- **JSDoc** — descriptions, types et liens manquants ou incorrects.
+
+### Changed
+
+- **ClientOptions#restart** — remplace `buildRestart` (déprécié, encore accepté) : `new Client({ restart: true })` reconnecte le client dès qu'il y a un nouveau build number.
+
 ## 10.9.37
 
 ### Added

@@ -10,6 +10,7 @@ const Util = require('../util/Util');
  */
 class MessageSelectMenu extends BaseMessageComponent {
   /**
+   * Options for a {@link MessageSelectMenu}.
    * @typedef {BaseMessageComponentOptions} MessageSelectMenuOptions
    * @property {string} [customId] A unique string to be sent in the interaction when clicked
    * @property {string} [placeholder] Custom placeholder text to display when nothing is selected
@@ -21,6 +22,7 @@ class MessageSelectMenu extends BaseMessageComponent {
    */
 
   /**
+   * An option of a select menu.
    * @typedef {Object} MessageSelectOption
    * @property {string} label The text to be displayed on this option
    * @property {string} value The value to be sent for this option
@@ -30,6 +32,7 @@ class MessageSelectMenu extends BaseMessageComponent {
    */
 
   /**
+   * Data used to build an option of a select menu.
    * @typedef {Object} MessageSelectOptionData
    * @property {string} label The text to be displayed on this option
    * @property {string} value The value to be sent for this option

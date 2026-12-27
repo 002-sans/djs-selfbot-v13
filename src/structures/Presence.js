@@ -38,7 +38,7 @@ const ACTIVITY_DATA_KEYS = new Set([
 
 /**
  * Strips caller-only keys so they are not stored on activity instances.
- * @param {Object} data
+ * @param {Object} data The data
  * @returns {Object}
  */
 function pickActivityData(data) {
@@ -101,7 +101,7 @@ class Presence extends Base {
    * @readonly
    */
   get user() {
-    return this.userId ? (this.client.users?.resolve(this.userId) ?? null) : null;
+    return this.userId ? this.client.users?.resolve(this.userId) ?? null : null;
   }
 
   /**
@@ -612,7 +612,7 @@ class RichPresenceAssets {
 
   /**
    * Whether the asset path is a nested Discord media proxy that must be re-registered via {@link RichPresence.getExternal}.
-   * @param {string} image
+   * @param {string} image Asset path
    * @returns {boolean}
    */
   static isNestedExternalProxy(image) {
@@ -624,7 +624,7 @@ class RichPresenceAssets {
 
   /**
    * Parses a rich presence image for the gateway. Never throws; invalid images become `null`.
-   * @param {?string} image
+   * @param {?string} image Asset path, id or URL
    * @returns {?string}
    */
   static parseImage(image) {
@@ -721,8 +721,13 @@ class RichPresenceAssets {
   }
 }
 
+/**
+ * Represents a custom status, to be used with {@link ClientPresence#set}.
+ * @extends {Activity}
+ */
 class CustomStatus extends Activity {
   /**
+   * Options for a {@link CustomStatus}.
    * @typedef {Object} CustomStatusOptions
    * @property {string} [state] The state to be displayed
    * @property {EmojiIdentifierResolvable} [emoji] The emoji to be displayed
@@ -777,11 +782,23 @@ class CustomStatus extends Activity {
   }
 }
 
+/**
+ * Represents a rich presence, to be used with {@link ClientPresence#set}.
+ * @extends {Activity}
+ */
 class RichPresence extends Activity {
-  /** @type {Map<string, { value: Object[], expires: number }>} */
+  /**
+   * Results of {@link RichPresence.getExternal}
+   * @type {Map<string, Object>}
+   * @private
+   */
   static _externalAssetCache = new Map();
 
-  /** @type {Map<string, Promise<Object[]>>} */
+  /**
+   * Pending requests of {@link RichPresence.getExternal}
+   * @type {Map<string, Promise<Object[]>>}
+   * @private
+   */
   static _externalAssetInflight = new Map();
 
   /**
@@ -808,7 +825,7 @@ class RichPresence extends Activity {
 
   /**
    * Normalizes an external asset path with the `mp:` prefix.
-   * @param {?string} path
+   * @param {?string} path Asset path
    * @returns {?string}
    * @private
    */
@@ -819,8 +836,8 @@ class RichPresence extends Activity {
 
   /**
    * Resolves an image for the gateway: returns stable `mp:` / platform IDs as-is, or registers external URLs via the API.
-   * @param {Client} client
-   * @param {Snowflake} applicationId
+   * @param {Client} client Discord client
+   * @param {Snowflake} applicationId Application used to register the image
    * @param {?string} urlOrAsset URL or asset string
    * @returns {Promise<?string>}
    */
@@ -902,7 +919,7 @@ class RichPresence extends Activity {
 
   /**
    * The activity status's type
-   * @param {?ActivityTypes} type The type of activity
+   * @param {?(ActivityType|number)} type The type of activity
    * @returns {RichPresence}
    */
   setType(type) {
@@ -935,14 +952,15 @@ class RichPresence extends Activity {
    * @param {?string} url The url of the state
    * @returns {RichPresence}
    */
-  setStateURL(url){
-    if (!url)
+  setStateURL(url) {
+    if (!url) {
       throw new Error('Detail URL must be a url');
+    }
 
     if (typeof url !== 'string') throw new Error('Detail URL must be a url');
     if (!URL.canParse(url)) throw new Error('Detail URL must be a valid url');
-  
-    this.state_url  = url;
+
+    this.state_url = url;
     return this;
   }
 
@@ -961,18 +979,20 @@ class RichPresence extends Activity {
    * @param {?string} url The url of the details
    * @returns {RichPresence}
    */
-  setDetailsURL(url){
-    if (!url)
+  setDetailsURL(url) {
+    if (!url) {
       throw new Error('Detail URL must be a url');
+    }
 
     if (typeof url !== 'string') throw new Error('Detail URL must be a url');
     if (!URL.canParse(url)) throw new Error('Detail URL must be a valid url');
-  
+
     this.details_url = url;
     return this;
   }
 
   /**
+   * Party of a rich presence.
    * @typedef {Object} RichParty
    * @property {string} id The id of the party
    * @property {number} max The maximum number of members in the party
@@ -1025,6 +1045,7 @@ class RichPresence extends Activity {
   }
 
   /**
+   * Button of a rich presence.
    * @typedef {object} RichButton
    * @property {string} name The name of the button
    * @property {string} url The url of the button
@@ -1118,6 +1139,7 @@ class RichPresence extends Activity {
   }
 
   /**
+   * An external image registered by Discord for a rich presence.
    * @typedef {Object} ExternalAssets
    * @property {?string} url Orginal url of the image
    * @property {?string} external_asset_path Proxy url of the image (Using to RPC)
@@ -1175,7 +1197,7 @@ class RichPresence extends Activity {
             const retryAfter = Number(err?.retry_after ?? err?.retryAfter ?? err?.data?.retry_after);
             if (err?.status === 429 || err?.code === 429) {
               await sleep(Math.ceil((retryAfter > 0 ? retryAfter : 1) * 1000));
-              return await post();
+              return post();
             }
             throw err;
           }
@@ -1226,6 +1248,7 @@ class RichPresence extends Activity {
 }
 
 /**
+ * Represents a Spotify activity.
  * @extends {RichPresence}
  */
 class SpotifyRPC extends RichPresence {
@@ -1237,7 +1260,9 @@ class SpotifyRPC extends RichPresence {
   constructor(client, options = {}) {
     if (!client) throw new Error("Class constructor SpotifyRPC cannot be invoked without 'client'");
     const filtered = pickActivityData(options);
-    const { application_id: _appId, applicationId: _applicationId, ...spotifyFields } = filtered;
+    const spotifyFields = { ...filtered };
+    delete spotifyFields.application_id;
+    delete spotifyFields.applicationId;
     const userId = client?.user?.id ?? '0';
     super(client, {
       name: 'Spotify',
@@ -1255,7 +1280,7 @@ class SpotifyRPC extends RichPresence {
   /**
    * Sets the status from a JSON object
    * @param {SpotifyRPC} options data
-   * @param {string} userId
+   * @param {string} userId ID of the user
    * @private
    */
   setup(options, userId) {
@@ -1270,6 +1295,7 @@ class SpotifyRPC extends RichPresence {
     };
 
     /**
+     * Spotify metadata of an activity.
      * @typedef {Object} SpotifyMetadata
      * @property {string} album_id The Spotify ID of the album of the song being played
      * @property {Array<string>} artist_ids The Spotify IDs of the artists of the song being played

@@ -1,7 +1,7 @@
 'use strict';
 
-const { UserAgent } = require('./Constants');
 const ClientProperties = require('./ClientProperties');
+const { UserAgent } = require('./Constants');
 const Intents = require('./Intents');
 
 /**
@@ -33,6 +33,7 @@ const Intents = require('./Intents');
  */
 
 /**
+ * Returns the cache used by a manager.
  * @typedef {Function} CacheFactory
  * @param {Function} manager The manager class the cache is being requested from.
  * @param {Function} holds The class that the cache will hold.
@@ -40,6 +41,7 @@ const Intents = require('./Intents');
  */
 
 /**
+ * Solves a captcha and returns its token.
  * @typedef {Function} CaptchaSolver
  * @param {Captcha} captcha Discord Captcha
  * @param {string} UserAgent Current UserAgent
@@ -121,7 +123,7 @@ const Intents = require('./Intents');
  * WebSocket. Same as the second parameter of {@link Client#login}
  * @property {boolean} [secure=false] Fetch the latest build properties (build number, version...) on `login()`, and save
  * them in a local file. If it fails, the last known ones are used
- * @property {boolean} [buildRestart=false] Check for a new Discord build every 5 minutes and reconnect with it as soon as
+ * @property {boolean} [restart=false] Check for a new Discord build every 5 minutes and reconnect with it as soon as
  * one is available, keeping the cache. Also fetches the latest build on `login()`.
  * <warn>Active voice connections and streams may be interrupted</warn>
  * @property {WebsocketOptions} [ws] Options for the WebSocket
@@ -150,6 +152,14 @@ const Intents = require('./Intents');
  * @property {AgentOptions} [agent={}] HTTPS Agent options (WS Proxy)
  * @property {boolean} [compress=false] Whether to compress data sent on the connection
  * @property {WebSocketProperties} [properties] Properties to identify the client with
+ */
+
+/**
+ * Properties identifying the client. They are filled in by the `device` option.
+ * @typedef {Object} WebSocketProperties
+ * @property {string} [os] Operating system
+ * @property {string} [browser] Browser or application
+ * @property {string} [device] Device
  */
 
 /**
@@ -203,7 +213,7 @@ class Options extends null {
     return {
       device: 'desktop',
       secure: false,
-      buildRestart: false,
+      restart: false,
       DMChannelVoiceStatusSync: 0,
       captchaRetryLimit: 3,
       captchaSolver: () => {

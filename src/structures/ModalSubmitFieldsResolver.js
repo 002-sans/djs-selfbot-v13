@@ -17,7 +17,7 @@ class ModalSubmitFieldsResolver {
 
   /**
    * The extracted fields from the modal
-   * @type {PartialInputTextData[]} The fields in the modal
+   * @type {PartialTextInputData[]} The fields in the modal
    * @private
    */
   get _fields() {
@@ -27,7 +27,7 @@ class ModalSubmitFieldsResolver {
   /**
    * Gets a field given a custom id from a component
    * @param {string} customId The custom id of the component
-   * @returns {?PartialInputTextData}
+   * @returns {?PartialTextInputData}
    */
   getField(customId) {
     const field = this._fields.find(f => f.customId === customId);

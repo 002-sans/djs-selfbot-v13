@@ -1,5 +1,7 @@
 'use strict';
 
+const { Buffer } = require('node:buffer');
+
 class AnnexBBitstreamReader {
   constructor(buffer) {
     this._buffer = buffer;

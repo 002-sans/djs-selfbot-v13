@@ -5,8 +5,8 @@ const { setTimeout: sleep } = require('node:timers/promises');
 /**
  * Backup pacing comes from `client.options.backups` and applies in both `Sequential` and `Burst`
  * (`Burst` only changes how the REST layer reacts to rate limits).
- * @param {import('../../structures/Guild').Guild} guild
- * @param {Object} [options]
+ * @param {Guild} guild The guild
+ * @param {Object} [options] Options
  * @returns {{ batchSize: number, batchDelay: number }}
  */
 function resolveBackupPacing(guild, options = {}) {
@@ -14,10 +14,7 @@ function resolveBackupPacing(guild, options = {}) {
   const maxMsg = Number(options.maxMessagesPerChannel);
   const structureOnly = !Number.isNaN(maxMsg) && maxMsg <= 0;
 
-  let batchSize = Math.max(
-    1,
-    Number(options.channels ?? options.channelBatchSize ?? clientBackups.channels ?? 2),
-  );
+  let batchSize = Math.max(1, Number(options.channels ?? options.channelBatchSize ?? clientBackups.channels ?? 2));
   let batchDelay = Math.max(
     0,
     Number(options.interval ?? options.channelBatchDelay ?? clientBackups.interval ?? 2_000),
@@ -25,10 +22,7 @@ function resolveBackupPacing(guild, options = {}) {
 
   // Create sans historique : métadonnées cache uniquement → lots plus larges, sans pause forcée.
   if (structureOnly) {
-    batchSize = Math.max(
-      batchSize,
-      Number(clientBackups.createChannels ?? clientBackups.channels ?? 8),
-    );
+    batchSize = Math.max(batchSize, Number(clientBackups.createChannels ?? clientBackups.channels ?? 8));
     if (options.interval === undefined && options.channelBatchDelay === undefined) {
       batchDelay = Math.max(0, Number(clientBackups.createInterval ?? 0));
     }
@@ -39,8 +33,8 @@ function resolveBackupPacing(guild, options = {}) {
 
 /**
  * Run tasks in fixed-size batches: complete a batch, then wait `interval` before the next.
- * @param {Array<() => Promise<unknown>>} tasks
- * @param {{ batchSize: number, batchDelay: number }} pacing
+ * @param {Array<Function>} tasks Tasks to run
+ * @param {{ batchSize: number, batchDelay: number }} pacing Size of the batches, and delay between them
  */
 async function runInBackupBatches(tasks, pacing) {
   const { batchSize, batchDelay } = pacing;
@@ -53,8 +47,8 @@ async function runInBackupBatches(tasks, pacing) {
 
 /**
  * Guild restore queue: categories run alone; all channel creates share one global batch + interval stream.
- * @param {Array<{ type: 'category' | 'channel', run: () => Promise<unknown> }>} items
- * @param {{ batchSize: number, batchDelay: number }} pacing
+ * @param {Array<Object>} items Items to process
+ * @param {{ batchSize: number, batchDelay: number }} pacing Size of the batches, and delay between them
  */
 async function runBackupChannelRestore(items, pacing) {
   const { batchSize, batchDelay } = pacing;

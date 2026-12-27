@@ -4,11 +4,15 @@ const BaseMessageComponent = require('./BaseMessageComponent');
 const UnfurledMediaItem = require('./UnfurledMediaItem');
 const { MessageComponentTypes } = require('../util/Constants');
 
+/**
+ * Displays a small image, as the accessory of a {@link SectionComponent}.
+ * @extends {BaseMessageComponent}
+ */
 class ThumbnailComponent extends BaseMessageComponent {
   /**
    * @property {UnfurledMediaItem} [media] A url or attachment
-   * @property {String} [description] Alt text for the media, max 1024 characters
-   * @property {Boolean} [spoiler] Whether the thumbnail should be a spoiler (or blurred out). Defaults to false
+   * @property {string} [description] Alt text for the media, max 1024 characters
+   * @property {boolean} [spoiler] Whether the thumbnail should be a spoiler (or blurred out). Defaults to false
    */
 
   /**
@@ -30,18 +34,19 @@ class ThumbnailComponent extends BaseMessageComponent {
 
     /**
      * Alt text for the media, max 1024 characters
-     * @type {String}
+     * @type {string}
      */
     this.description = data.description ?? null;
 
     /**
      * Whether the thumbnail should be a spoiler (or blurred out). Defaults to false
-     * @type {Boolean}
+     * @type {boolean}
      */
     this.spoiler = data.spoiler ?? false;
   }
 
   /**
+   * Returns the API-compatible JSON for this component
    * @returns {APIThumbnailComponent}
    */
   toJSON() {

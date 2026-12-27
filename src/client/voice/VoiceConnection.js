@@ -45,10 +45,9 @@ const SUPPORTED_CODECS = ['VP8', 'H264'];
  * Represents a connection to a guild's voice server.
  * ```js
  * // Obtained using:
- * client.voice.joinChannel(channel)
- *   .then(connection => {
- *
- *   });
+ * // A UDP connection is only opened when a media link is used:
+ * const voice = await client.voice.joinVoice(channel, { videoLink: '/home/hydrabolt/video.mp4', audio: false });
+ * const { connection } = voice;
  * ```
  * @extends {EventEmitter}
  * @implements {PlayInterface}
@@ -560,8 +559,7 @@ class VoiceConnection extends EventEmitter {
     this.player.destroy();
     this.speaking = new Speaking().freeze();
     if (this.dave) {
-      const isSharedDave =
-        this.constructor.name === 'StreamConnection' && this.voiceConnection?.dave === this.dave;
+      const isSharedDave = this.constructor.name === 'StreamConnection' && this.voiceConnection?.dave === this.dave;
       if (!isSharedDave) {
         this.dave.destroy();
         this.dave.removeAllListeners();
@@ -636,9 +634,8 @@ class VoiceConnection extends EventEmitter {
   }
 
   /**
-   * Invoked when a session description is received.
-   * @param {Object} data The received data
-   * @private
+   * Whether the DAVE session is ready, or not used by this call.
+   * @returns {boolean}
    */
   isDaveReady() {
     return (
@@ -647,6 +644,11 @@ class VoiceConnection extends EventEmitter {
     );
   }
 
+  /**
+   * Invoked when a session description is received.
+   * @param {Object} data The received data
+   * @private
+   */
   onSessionDescription(data) {
     Object.assign(this.authentication, data);
     this.status = VoiceStatus.CONNECTED;
@@ -796,9 +798,9 @@ class VoiceConnection extends EventEmitter {
         this.streamConnection = null;
       }
 
-      const streamKey = `${['DM', 'GROUP_DM'].includes(this.channel.type) ? 'call' : `guild:${this.channel.guild.id}`}:${
-        this.channel.id
-      }:${this.client.user.id}`;
+      const streamKey = `${
+        ['DM', 'GROUP_DM'].includes(this.channel.type) ? 'call' : `guild:${this.channel.guild.id}`
+      }:${this.channel.id}:${this.client.user.id}`;
 
       const voiceState = this.channel.guild?.voiceStates.cache.get(this.client.user.id);
       const wasStreaming = this.client.user?.voice?.streaming || voiceState?.streaming;
@@ -864,104 +866,107 @@ class VoiceConnection extends EventEmitter {
         this.waitForDaveReady()
           .then(() => this.stopExistingStream())
           .then(() => {
-        const connection = (this.streamConnection = new StreamConnection(this.voiceManager, this.channel, this));
-        connection.setVideoCodec(this.videoCodec); // Sync :?
-        // Setup event...
-        if (!this.eventHook) {
-          this.eventHook = true; // Dont listen this event two times :/
-          this.channel.client.on('raw', packet => {
-            if (typeof packet !== 'object' || !packet.t || !packet.d || !packet.d?.stream_key) {
-              return;
-            }
-            const { t: event, d: data } = packet;
-            const StreamKey = parseStreamKey(data.stream_key);
-            if (
-              StreamKey.userId === this.channel.client.user.id &&
-              this.channel.id == StreamKey.channelId &&
-              this.streamConnection
-            ) {
-              // Current user stream
-              switch (event) {
-                case 'STREAM_CREATE': {
-                  this.streamConnection.setSessionId(data.session_id || this.authentication.sessionId);
-                  this.streamConnection.serverId = data.rtc_server_id;
-                  break;
+            const connection = (this.streamConnection = new StreamConnection(this.voiceManager, this.channel, this));
+            connection.setVideoCodec(this.videoCodec); // Sync :?
+            // Setup event...
+            if (!this.eventHook) {
+              this.eventHook = true; // Dont listen this event two times :/
+              this.channel.client.on('raw', packet => {
+                if (typeof packet !== 'object' || !packet.t || !packet.d || !packet.d?.stream_key) {
+                  return;
                 }
-                case 'STREAM_SERVER_UPDATE': {
-                  this.streamConnection.setTokenAndEndpoint(data.token, data.endpoint);
-                  break;
-                }
-                case 'STREAM_DELETE': {
-                  if (
-                    [VoiceStatus.CONNECTING, VoiceStatus.AUTHENTICATING, VoiceStatus.RECONNECTING].includes(
-                      this.streamConnection.status,
-                    )
-                  ) {
-                    break;
+                const { t: event, d: data } = packet;
+                const StreamKey = parseStreamKey(data.stream_key);
+                if (
+                  StreamKey.userId === this.channel.client.user.id &&
+                  this.channel.id == StreamKey.channelId &&
+                  this.streamConnection
+                ) {
+                  // Current user stream
+                  switch (event) {
+                    case 'STREAM_CREATE': {
+                      this.streamConnection.setSessionId(data.session_id || this.authentication.sessionId);
+                      this.streamConnection.serverId = data.rtc_server_id;
+                      break;
+                    }
+                    case 'STREAM_SERVER_UPDATE': {
+                      this.streamConnection.setTokenAndEndpoint(data.token, data.endpoint);
+                      break;
+                    }
+                    case 'STREAM_DELETE': {
+                      if (
+                        [VoiceStatus.CONNECTING, VoiceStatus.AUTHENTICATING, VoiceStatus.RECONNECTING].includes(
+                          this.streamConnection.status,
+                        )
+                      ) {
+                        break;
+                      }
+                      this.streamConnection.disconnect();
+                      break;
+                    }
+                    case 'STREAM_UPDATE': {
+                      this.streamConnection.update(data);
+                      break;
+                    }
                   }
-                  this.streamConnection.disconnect();
-                  break;
                 }
-                case 'STREAM_UPDATE': {
-                  this.streamConnection.update(data);
-                  break;
+                if (this.streamWatchConnection.has(StreamKey.userId) && this.channel.id == StreamKey.channelId) {
+                  const streamConnection = this.streamWatchConnection.get(StreamKey.userId);
+                  // Watch user stream
+                  switch (event) {
+                    case 'STREAM_CREATE': {
+                      streamConnection.setSessionId(this.authentication.sessionId);
+                      streamConnection.serverId = data.rtc_server_id;
+                      break;
+                    }
+                    case 'STREAM_SERVER_UPDATE': {
+                      streamConnection.setTokenAndEndpoint(data.token, data.endpoint);
+                      break;
+                    }
+                    case 'STREAM_DELETE': {
+                      streamConnection.disconnect();
+                      streamConnection.receiver.packets.destroyAllStream();
+                      break;
+                    }
+                    case 'STREAM_UPDATE': {
+                      streamConnection.update(data);
+                      break;
+                    }
+                  }
                 }
-              }
+              });
             }
-            if (this.streamWatchConnection.has(StreamKey.userId) && this.channel.id == StreamKey.channelId) {
-              const streamConnection = this.streamWatchConnection.get(StreamKey.userId);
-              // Watch user stream
-              switch (event) {
-                case 'STREAM_CREATE': {
-                  streamConnection.setSessionId(this.authentication.sessionId);
-                  streamConnection.serverId = data.rtc_server_id;
-                  break;
-                }
-                case 'STREAM_SERVER_UPDATE': {
-                  streamConnection.setTokenAndEndpoint(data.token, data.endpoint);
-                  break;
-                }
-                case 'STREAM_DELETE': {
-                  streamConnection.disconnect();
-                  streamConnection.receiver.packets.destroyAllStream();
-                  break;
-                }
-                case 'STREAM_UPDATE': {
-                  streamConnection.update(data);
-                  break;
-                }
-              }
-            }
-          });
-        }
 
-        connection.sendSignalScreenshare();
-        connection.connectTimeout = setTimeout(() => connection.authenticateFailed('VOICE_CONNECTION_TIMEOUT'), 30_000).unref();
+            connection.sendSignalScreenshare();
+            connection.connectTimeout = setTimeout(
+              () => connection.authenticateFailed('VOICE_CONNECTION_TIMEOUT'),
+              30_000,
+            ).unref();
 
-        connection.on('debug', msg =>
-          this.channel.client.emit(
-            'debug',
-            `[VOICE STREAM (${this.channel.guild?.id || this.channel.id}:${connection.status})]: ${msg}`,
-          ),
-        );
-        connection.once('failed', reason => {
-          this.streamConnection = null;
-          reject(reason);
-        });
+            connection.on('debug', msg =>
+              this.channel.client.emit(
+                'debug',
+                `[VOICE STREAM (${this.channel.guild?.id || this.channel.id}:${connection.status})]: ${msg}`,
+              ),
+            );
+            connection.once('failed', reason => {
+              this.streamConnection = null;
+              reject(reason);
+            });
 
-        connection.on('error', reject);
+            connection.on('error', reject);
 
-        connection.once('authenticated', () => {
-          connection.once('ready', () => {
-            connection.sendScreenshareState(false);
-            resolve(connection);
-            connection.removeListener('error', reject);
-          });
-          connection.once('disconnect', () => {
-            this.streamConnection = null;
-          });
-        });
-        })
+            connection.once('authenticated', () => {
+              connection.once('ready', () => {
+                connection.sendScreenshareState(false);
+                resolve(connection);
+                connection.removeListener('error', reject);
+              });
+              connection.once('disconnect', () => {
+                this.streamConnection = null;
+              });
+            });
+          })
           .catch(reject);
       }
     });
@@ -1108,11 +1113,8 @@ class VoiceConnection extends EventEmitter {
  * Represents a connection to a guild's voice server.
  * ```js
  * // Obtained using:
- * client.voice.joinChannel(channel)
- *   .then(connection => connection.createStreamConnection())
- *    .then(connection => {
- *
- *   });
+ * const voice = await client.voice.joinVoice(channel, { streamLink: '/home/hydrabolt/video.mp4' });
+ * const { streamConnection } = voice;
  * ```
  * @extends {VoiceConnection}
  */
@@ -1291,7 +1293,7 @@ class StreamConnection extends VoiceConnection {
   /**
    * Stop screenshare, delete this connection (WS)
    * @returns {void}
-   * @private Using StreamConnection#disconnect()
+   * @private
    */
   sendStopScreenshare() {
     this.#requestDisconnect = true;
@@ -1336,11 +1338,10 @@ class StreamConnection extends VoiceConnection {
  * Represents a connection to a guild's voice server.
  * ```js
  * // Obtained using:
- * client.voice.joinChannel(channel)
- *   .then(connection => connection.createStreamConnection())
- *    .then(connection => {
- *
- *   });
+ * // A UDP connection is only opened when a media link is used:
+ * const voice = await client.voice.joinVoice(channel, { videoLink: '/home/hydrabolt/video.mp4', audio: false });
+ * // Watch the Go Live of a user of the same channel
+ * const stream = await voice.connection.joinStreamConnection('USER_ID');
  * ```
  * @extends {VoiceConnection}
  */
@@ -1448,7 +1449,7 @@ class StreamConnectionReadonly extends VoiceConnection {
   /**
    * Stop screenshare, delete this connection (WS)
    * @returns {void}
-   * @private Using StreamConnection#disconnect()
+   * @private
    */
   sendStopScreenshare() {
     this.#requestDisconnect = true;

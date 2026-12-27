@@ -3,10 +3,14 @@
 const BaseMessageComponent = require('./BaseMessageComponent');
 const { MessageComponentTypes, SeparatorSpacingSizes } = require('../util/Constants');
 
+/**
+ * Adds space, and optionally a line, between components.
+ * @extends {BaseMessageComponent}
+ */
 class SeparatorComponent extends BaseMessageComponent {
   /**
-   * @property {SeparatorSpacingSizes} [spacing] Size of separator padding — SeparatorSpacingSizes.SMALL for small padding, SeparatorSpacingSizes.LARGE for large padding. Defaults to SeparatorSpacingSizes.SMALL
-   * @property {Boolean} [divider] Whether a visual divider should be displayed in the component. Defaults to true
+   * @property {number} [spacing] Size of separator padding — SeparatorSpacingSizes.SMALL for small padding, SeparatorSpacingSizes.LARGE for large padding. Defaults to SeparatorSpacingSizes.SMALL
+   * @property {boolean} [divider] Whether a visual divider should be displayed in the component. Defaults to true
    */
 
   /**
@@ -22,18 +26,19 @@ class SeparatorComponent extends BaseMessageComponent {
     super.setup(data);
     /**
      * Size of separator padding — SeparatorSpacingSizes.SMALL for small padding, SeparatorSpacingSizes.LARGE for large padding. Defaults to SeparatorSpacingSizes.SMALL
-     * @type {SeparatorSpacingSizes}
+     * @type {number}
      */
     this.spacing = data.spacing ?? SeparatorSpacingSizes.SMALL;
 
     /**
      * Whether a visual divider should be displayed in the component. Defaults to true
-     * @type {Boolean}
+     * @type {boolean}
      */
     this.divider = data.divider ?? true;
   }
 
   /**
+   * Returns the API-compatible JSON for this component
    * @returns {APISeparatorComponent}
    */
   toJSON() {

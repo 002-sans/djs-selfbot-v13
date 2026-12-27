@@ -4,6 +4,7 @@ const Collector = require('./interfaces/Collector');
 const { Events } = require('../util/Constants');
 
 /**
+ * Options for a {@link MessageCollector}.
  * @typedef {CollectorOptions} MessageCollectorOptions
  * @property {number} max The maximum amount of messages to collect
  * @property {number} maxProcessed The maximum amount of messages to process

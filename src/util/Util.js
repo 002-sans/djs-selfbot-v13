@@ -405,6 +405,7 @@ class Util extends null {
   }
 
   /**
+   * Options for fetching the recommended number of shards.
    * @typedef {Object} FetchRecommendedShardsOptions
    * @property {number} [guildsPerShard=1000] Number of guilds assigned per shard
    * @property {number} [multipleOf=1] The multiple the shard count should round up to. (16 for large bot sharding)

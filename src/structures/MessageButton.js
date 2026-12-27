@@ -11,6 +11,7 @@ const Util = require('../util/Util');
  */
 class MessageButton extends BaseMessageComponent {
   /**
+   * Options for a {@link MessageButton}.
    * @typedef {BaseMessageComponentOptions} MessageButtonOptions
    * @property {string} [label] The text to be displayed on this button
    * @property {string} [customId] A unique string to be sent in the interaction when clicked

@@ -37,7 +37,7 @@ class WebEmbed {
      * @property {Partial<WebEmbedThumbnail>} [thumbnail] The thumbnail of this embed
      * @property {Partial<WebEmbedImage>} [image] The image of this embed
      * @property {Partial<WebEmbedVideo>} [video] The video of this embed
-     * @property {Partial<WebEmbedFooter>} [footer] The footer of this embed
+     * @property {Partial<MessageEmbedFooter>} [footer] The footer of this embed
      * @property {Partial<WebEmbedProvider>} [provider] The provider of this embed
      * @property {string} [redirect] Redirect URL
      */
@@ -55,7 +55,7 @@ class WebEmbed {
   _setup(data) {
     /**
      * Type image of this embed
-     * @type {?thumbnail | image}
+     * @type {?('thumbnail'|'image')}
      */
     this.imageType = 'thumbnail';
     /**
@@ -103,6 +103,15 @@ class WebEmbed {
           width: data.image.width,
         }
       : null;
+
+    /**
+     * Represents the thumbnail of a WebEmbed
+     * @typedef {Object} WebEmbedThumbnail
+     * @property {string} url URL for this thumbnail
+     * @property {string} proxyURL ProxyURL for this thumbnail
+     * @property {number} height Height of this thumbnail
+     * @property {number} width Width of this thumbnail
+     */
 
     /**
      * The thumbnail of this embed (if there is one)

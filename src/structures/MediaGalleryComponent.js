@@ -4,6 +4,10 @@ const BaseMessageComponent = require('./BaseMessageComponent');
 const MediaGalleryItem = require('./MediaGalleryItem');
 const { MessageComponentTypes } = require('../util/Constants');
 
+/**
+ * Displays 1 to 10 images or videos in a gallery.
+ * @extends {BaseMessageComponent}
+ */
 class MediaGalleryComponent extends BaseMessageComponent {
   /**
    * @property {MediaGalleryItem[]} [items] 1 to 10 media gallery items
@@ -28,6 +32,7 @@ class MediaGalleryComponent extends BaseMessageComponent {
   }
 
   /**
+   * Returns the API-compatible JSON for this component
    * @returns {APIMediaGalleryComponent}
    */
   toJSON() {

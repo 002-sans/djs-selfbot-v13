@@ -2,7 +2,7 @@
 
 const { Events } = require('../../../util/Constants');
 
-/**
+/*
  * Fired when Discord suggests a new friend.
  * Payload: { suggested_user, reasons, ... }
  */

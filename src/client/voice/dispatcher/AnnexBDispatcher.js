@@ -20,7 +20,12 @@ Please use the @dank074/discord-video-stream library for the best support.
 const { Buffer } = require('buffer');
 const VideoDispatcher = require('./VideoDispatcher');
 const Util = require('../../../util/Util');
-const { H264Helpers, H265Helpers, H264NalUnitTypes, H265NalUnitTypes } = require('../player/processing/AnnexBNalSplitter');
+const {
+  H264Helpers,
+  H265Helpers,
+  H264NalUnitTypes,
+  H265NalUnitTypes,
+} = require('../player/processing/AnnexBNalSplitter');
 const { rewriteSPSVUI } = require('../player/processing/SPSVUIRewriter');
 
 class AnnexBDispatcher extends VideoDispatcher {
@@ -40,7 +45,7 @@ class AnnexBDispatcher extends VideoDispatcher {
         try {
           nalu = rewriteSPSVUI(nalu);
         } catch {
-          // keep original SPS on rewrite failure
+          // Keep original SPS on rewrite failure
         }
       }
       const header = Buffer.alloc(4);
@@ -74,11 +79,9 @@ class AnnexBDispatcher extends VideoDispatcher {
 
   _sendVideoPacket(naluPayload, isLastPacket, isKeyframe) {
     const includeContentType = isKeyframe && isLastPacket && this.player.isScreenSharing;
-    this._playChunk(
-      Buffer.concat([this.createPayloadExtension(includeContentType), naluPayload]),
-      isLastPacket,
-      { isKeyframe },
-    );
+    this._playChunk(Buffer.concat([this.createPayloadExtension(includeContentType), naluPayload]), isLastPacket, {
+      isKeyframe,
+    });
   }
 
   _codecCallback(frame) {

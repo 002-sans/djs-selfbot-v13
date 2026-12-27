@@ -1,5 +1,8 @@
 'use strict';
 
+/**
+ * A media used by a component: a URL or an attachment.
+ */
 class UnfurledMediaItem {
   /**
    * @property {string} [url] Supports arbitrary urls and `attachment://<filename>` references
@@ -9,10 +12,12 @@ class UnfurledMediaItem {
    */
   constructor(data = {}) {
     /**
-     * @type {string}
+     * URL of the media, or an `attachment://<filename>` reference
+     * @type {?string}
      */
     this.url = data.url ?? null;
     /**
+     * Raw data of the media
      * @type {APIUnfurledMediaItem}
      */
     this.data = data;

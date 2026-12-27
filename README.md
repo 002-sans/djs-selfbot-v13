@@ -8,7 +8,7 @@
 
 ## About
 
-<strong>Welcome to `djs-selfbot-v13@v3.7`, based on `discord.js@13.17` and backport `discord.js@14.21.0`</strong>
+<strong>Welcome to `djs-selfbot-v13`, based on `discord.js@13.17` and backport `discord.js@14.21.0`</strong>
 
 - djs-selfbot-v13 is a [Node.js](https://nodejs.org) module that allows user accounts to interact with the Discord API v9.
 
@@ -19,7 +19,7 @@
 
 ## Nouveautés
 
-Comparé au module original [`djs-selfbot-v13`](https://github.com/002-sans/djs-selfbot-v13), ce fork ajoute de nouvelles classes, managers, méthodes et options. Voici la liste exhaustive.
+Comparé au module original [`djs-selfbot-v13`](https://github.com/002-sans/djs-selfbot-v13), ce fork ajoute de nouvelles classes, managers, méthodes et options. Voici les principales.
 
 ### Nouveaux exports (`src/index.js`)
 
@@ -30,6 +30,9 @@ Comparé au module original [`djs-selfbot-v13`](https://github.com/002-sans/djs-
 | `BackupManager` | Manager de sauvegarde/restauration de serveurs |
 | `GuildJoinRequestManager` | Manager des demandes d'adhésion aux serveurs |
 | `GuildJoinRequest` | Structure d'une demande d'adhésion |
+| `VoiceSession` | Session vocale renvoyée par `client.voice.joinVoice()` |
+| `ClientProperties` | Propriétés envoyées à Discord (navigateur, build...) |
+| `getBuildNumber` | Récupère le dernier build number |
 
 ---
 
@@ -40,37 +43,12 @@ Comparé au module original [`djs-selfbot-v13`](https://github.com/002-sans/djs-
 | `client.quests` | Instance de `QuestManager` |
 | `client.backups` | Instance de `BackupManager` |
 | `client.developers` | Instance de `DeveloperManager` |
-| `client.startStream(options)` | Rejoint un salon vocal, lance un Go Live WebRTC et lit une vidéo |
+| `client.voice.joinVoice(channel, options?)` | Rejoint un salon vocal, avec ou sans caméra et Go Live |
 | `client.login(token, device?)` | Connexion. `device` remplace l'option du même nom |
 | `new Client({ device })` | Navigateur ou application à imiter (HTTP et WebSocket) |
 | `new Client({ secure })` | Récupère le dernier build Discord à la connexion (remplace `getLastProperties`) |
-| `new Client({ buildRestart })` | Se reconnecte dès qu'un nouveau build est disponible, en gardant le cache |
+| `new Client({ restart })` | Se reconnecte dès qu'un nouveau build est disponible, en gardant le cache (remplace `buildRestart`) |
 | `Discord.getBuildNumber(type)` | Récupère le build number (`web` ou `desktop`) et met à jour le fichier local |
-
-#### `client.startStream(options)` — `StartStreamOptions`
-
-| Option | Type | Description |
-|--------|------|-------------|
-| `guildId` | `Snowflake` | ID du serveur |
-| `channelId` | `Snowflake` | ID du salon vocal |
-| `url` | `string` | URL ou chemin de la vidéo |
-| `fps` | `number` | Images par seconde |
-| `height` | `number` | Hauteur vidéo |
-| `width` | `number` | Largeur vidéo |
-| `bitrate` | `number` | Bitrate vidéo (kbps, défaut: `5000`) |
-| `bitrateMax` | `number` | Bitrate max |
-| `audioBitrate` | `number` | Bitrate audio |
-| `preset` | `string` | Preset x264 |
-| `tune` | `string` | Tune x264 |
-| `audio` | `boolean` | Inclure la piste audio |
-| `video` | `boolean` | Webcam vs screenshare |
-| `livestream` | `boolean` | Mode live source |
-| `downloadHttp` | `boolean` | Télécharger les URLs HTTP localement |
-| `encoder` | `'auto' \| 'amf' \| 'nvenc' \| 'qsv' \| 'software'` | Encodeur vidéo |
-| `hardwareAcceleratedDecoding` | `boolean` | Décodage FFmpeg accéléré |
-| `nvencPreset` | `string` | Preset NVENC (défaut: `'p1'`) |
-| `preEncode` | `boolean` | Pré-encoder avant lecture |
-| `goLive` | `boolean` | Mode WebRTC vs UDP |
 
 ---
 
@@ -125,7 +103,7 @@ Comparé au module original [`djs-selfbot-v13`](https://github.com/002-sans/djs-
 | `getApplicationData(ids)` | Métadonnées publiques des applications |
 | `acceptQuest(questId, options?)` | S'inscrire à une quête (support Android) |
 | `videoProgress(questId, timestamp, options?)` | Progression vidéo |
-| `heartbeat(questId, appIdOrOptions, terminal?)` | Heartbeat desktop/activité/stream |
+| `heartbeat(questId, options, terminal?)` | Heartbeat desktop/activité/stream |
 | `redeemQuest(quest)` | Réclamer les récompenses |
 | `doingQuest(quest)` | Auto-compléter une quête |
 | `autoCompleteAll({ redeem? })` | Auto-compléter toutes les quêtes valides |
@@ -164,13 +142,14 @@ for (const quest of valid) {
 |---------|-------------|
 | `create(guildId, options?)` | Crée une sauvegarde du serveur |
 | `load(guildId, backupId, options?)` | Restaure une sauvegarde |
+| `set(backupId, data)` | Ajoute une sauvegarde au cache, depuis un fichier JSON par exemple |
 | `get(backupId)` | Récupère une sauvegarde (`id`, `data`, `size`) |
 | `list()` | Liste tous les IDs de sauvegarde |
 | `delete(backupId)` | Supprime une sauvegarde |
 | `clearAll()` | Supprime toutes les sauvegardes |
 
 **Options `create` :** `backupID`, `maxMessagesPerChannel`, `doNotBackup`, `backupMembers`, `saveImages`  
-**Options `load` :** `clearGuildBeforeRestore`, `maxMessagesPerChannel`, `doNotBackup`
+**Options `load` :** `clearGuildBeforeRestore`, `maxMessagesPerChannel`, `doNotBackup`, `restoreChannels`, `restoreInterval`
 
 ```js
 const backup = await client.backups.cache.create(guild.id, {
@@ -250,79 +229,35 @@ await client.backups.cache.load(guild.id, backup.id);
 
 ---
 
-### Voice — WS-only (`WsVoiceSession`)
+### Voice — Sessions (`client.voice.joinVoice`)
 
-Connexion vocale **uniquement via le gateway** (sans UDP). Idéal pour les quêtes stream/activité.
+Sans lien, la connexion passe **uniquement par le gateway** (sans UDP ni FFmpeg). Avec `streamLink` ou `videoLink`, elle lit la vidéo.
 
 ```js
-const voice = await client.voice.joinWsVoice(channelId, {
-  mute: true,
-  deaf: true,
-  video: true,
-  stream: true,
-});
+const voice = await client.voice.joinVoice(channelId, { mute: true, deaf: true, stream: true });
 
-await voice.setDeaf(true);
-await voice.setMute(true);
-await voice.setVideo(true);
-await voice.setStream(true);
-await voice.edit({ mute: true, deaf: true, video: false, stream: true });
+await voice.setMute(false);
+await voice.setStreamLink('video.mp4'); // Go Live
+voice.pauseStream();
+voice.unpauseStream();
 await voice.disconnect();
 ```
 
 | Méthode / Propriété | Description |
 |---------------------|-------------|
-| `ClientVoiceManager.joinWsVoice(channel, options?)` | Rejoint un salon via gateway uniquement |
-| `ClientVoiceManager.wsSession` | Session WS active ou `null` |
-| `ClientVoiceManager.preJoinCleanup(channel)` | Nettoie l'état vocal/stream avant join |
-| `ClientVoiceManager.resetVoiceSession(channel)` | Force la déconnexion (récupération erreur 4006) |
-| `ClientVoiceManager.joinChannelWithRetry(channel, config?, maxAttempts?)` | Join avec retry sur session expirée |
-| `WsVoiceSession.streamKey` | Clé de stream Discord |
-| `WsVoiceSession.disconnected` | Session terminée |
-| `WsVoiceSession.setMute(mute?)` | Self mute (op 4) |
-| `WsVoiceSession.setDeaf(deaf?)` | Self deaf (op 4) |
-| `WsVoiceSession.setVideo(video?)` | Caméra on/off (op 4) |
-| `WsVoiceSession.setStream(stream?)` | Go Live on/off (op 18 / 19) |
-| `WsVoiceSession.edit(options)` | Met à jour plusieurs options |
-| `WsVoiceSession.disconnect()` | Quitte le salon + arrête le stream |
+| `client.voice.joinVoice(channel, options?)` | Rejoint un salon et renvoie une `VoiceSession` |
+| `client.voice.session` | Session active ou `null` |
+| `VoiceSession.setMute(mute?)` / `setDeaf(deaf?)` | Micro et sourdine |
+| `VoiceSession.setVideo(video?)` / `setStream(stream?)` | Caméra et Go Live |
+| `VoiceSession.setVideoLink(link)` / `setStreamLink(link)` | Média de la caméra ou du Go Live |
+| `VoiceSession.pauseStream()` / `unpauseStream()` | Pause et reprise |
+| `VoiceSession.streamTime(ms)` | Va à une position de la vidéo |
+| `VoiceSession.streamKey` | Clé de stream Discord |
+| `VoiceSession.disconnect()` | Quitte le salon et arrête les médias |
 
-**Options `joinWsVoice` :** `mute`, `deaf`, `video`, `stream`, `selfMute`, `selfDeaf`, `selfVideo`, `preferredRegion`
+**Options :** `mute`, `deaf`, `video`, `stream`, `streamLink`, `videoLink`, `preferredRegion`, `fps`, `height`, `width`, `bitrate`, `audioBitrate`, `audio`
 
-**Utilitaires exportés (`WsVoiceSession.js`) :**
-- `getStreamKey(channel, userId)` — `guild:guildId:channelId:userId` ou `call:channelId:userId`
-- `normalizeOptions(options)` — Normalise les alias d'options
-- `waitForSelfVoiceState(client, predicate, timeout?)` — Attend un `VOICE_STATE_UPDATE`
-
----
-
-### Voice — WebRTC Go Live (`WebRtcStreamSession`)
-
-Utilisé par `client.startStream()`. Basé sur `@dank074/discord-video-stream`.
-
-| Méthode / Événement | Description |
-|---------------------|-------------|
-| `start()` | Rejoint le vocal + démarre le stream WebRTC |
-| `pause()` | Met en pause |
-| `resume()` | Reprend |
-| `stop()` | Arrête la lecture |
-| `replay()` | Relit depuis le début |
-| `disconnect()` | Arrête + quitte le vocal |
-| `'playing'`, `'finish'`, `'error'`, `'debug'` | Événements de session |
-
-Encodeur auto-détecté : `amf` → `nvenc` → `libx264`.
-
----
-
-### Voice — Stream UDP (`StreamSession`)
-
-Session de lecture vidéo via UDP (chemin legacy).
-
-| Méthode | Description |
-|---------|-------------|
-| `StreamSession.resolveUrl(url)` | Télécharge une vidéo HTTP en fichier temporaire |
-| `start()` | Démarre FFmpeg UDP |
-| `pause()` / `resume()` / `stop()` / `replay()` | Contrôle de lecture |
-| `disconnect()` | Arrête + déconnecte voice et stream |
+Guide complet : [docs/voice.md](https://github.com/yuniko-dsc/djs-selfbot-v13/blob/main/docs/voice.md).
 
 ---
 
@@ -374,6 +309,8 @@ await voiceChannel.setStatus(null); // supprimer
 
 ### Voice — Améliorations `VoiceConnection`
 
+Disponible dans `voice.connection` quand la session utilise un lien média.
+
 | Méthode | Description |
 |---------|-------------|
 | `setVideoStatus(value)` | Envoie le paquet `SOURCES` avec SSRC vidéo/RTX |
@@ -392,7 +329,7 @@ await voiceChannel.setStatus(null); // supprimer
 
 | Package | Usage |
 |---------|-------|
-| `@dank074/discord-video-stream` | Go Live WebRTC (`WebRtcStreamSession`, `client.startStream`) |
+| `@dank074/discord-video-stream` | Go Live WebRTC (`WebRtcStreamSession`, interne) |
 | `@snazzah/davey` | Chiffrement DAVE E2EE (`DAVESession`) |
 | `debug` | Logging debug |
 
@@ -422,8 +359,7 @@ await voiceChannel.setStatus(null); // supprimer
 - [x] Guild: Fetch Members, Join / Leave, Top emojis, Join Requests, Profile tag, etc.
 - [x] Interactions: Slash Commands, Buttons, Menu, Modal.
 - [x] Quests: Auto-complete (video, desktop, activity, stream, achievement)
-- [x] Voice WS-only: joinWsVoice, setMute, setDeaf, setVideo, setStream
-- [x] Voice WebRTC: client.startStream (Go Live + vidéo)
+- [x] Voice: client.voice.joinVoice (micro, sourdine, caméra, Go Live, vidéo)
 - [x] Voice DAVE: Chiffrement E2EE audio/vidéo
 - [x] Backups: Sauvegarde/restauration de serveurs
 - [x] Developer: Gestion des applications bot
@@ -462,7 +398,7 @@ const Discord = require('djs-selfbot-v13');
 const client = new Discord.Client({
   device: 'chrome', // chrome (web), firefox, safari, opera, desktop, android, ios, ps5, xbox, vr
   secure: true, // Récupère le dernier build Discord à la connexion
-  buildRestart: true, // Se reconnecte, cache conservé, à chaque nouveau build
+  restart: true, // Se reconnecte, cache conservé, à chaque nouveau build
 });
 
 client.login('token');
@@ -472,6 +408,7 @@ await Discord.getBuildNumber('desktop'); // ou 'web'
 ```
 
 Guide complet : [docs/client-options.md](https://github.com/yuniko-dsc/djs-selfbot-v13/blob/main/docs/client-options.md).
+Exemple commenté : [examples/ClientOptions.js](https://github.com/yuniko-dsc/djs-selfbot-v13/blob/main/examples/ClientOptions.js).
 Démonstration : `node scripts/client-options.js`.
 
 

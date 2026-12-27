@@ -3,12 +3,17 @@
 const BaseMessageComponent = require('./BaseMessageComponent');
 const { MessageComponentTypes } = require('../util/Constants');
 
+/**
+ * Groups components in a box, with an optional accent color.
+ * @extends {BaseMessageComponent}
+ */
 class ContainerComponent extends BaseMessageComponent {
   /**
+   * A component that can be placed in a {@link ContainerComponent}.
    * @typedef {MessageActionRow|TextDisplayComponent|SectionComponent|MediaGalleryComponent|SeparatorComponent|FileComponent} ContainerComponents
    * @property {ContainerComponents[]} [components] Components of the type action row, text display, section, media gallery, separator, or file
-   * @property {Number} [accent_color] Color for the accent on the container as RGB from 0x000000 to 0xFFFFFF
-   * @property {Boolean} [spoiler] Whether the container should be a spoiler (or blurred out). Defaults to false.
+   * @property {number} [accent_color] Color for the accent on the container as RGB from 0x000000 to 0xFFFFFF
+   * @property {boolean} [spoiler] Whether the container should be a spoiler (or blurred out). Defaults to false.
    */
 
   /**
@@ -31,13 +36,13 @@ class ContainerComponent extends BaseMessageComponent {
 
     /**
      * Color for the accent on the container as RGB from 0x000000 to 0xFFFFFF
-     * @type {Number}
+     * @type {number}
      */
     this.accentColor = data.accent_color ?? data.accentColor ?? null;
 
     /**
      * Whether the container should be a spoiler (or blurred out). Defaults to false.
-     * @type {Boolean}
+     * @type {boolean}
      */
     this.spoiler = data.spoiler ?? false;
   }
@@ -54,6 +59,7 @@ class ContainerComponent extends BaseMessageComponent {
   }
 
   /**
+   * Returns the API-compatible JSON for this component
    * @returns {APIContainerComponent}
    */
   toJSON() {

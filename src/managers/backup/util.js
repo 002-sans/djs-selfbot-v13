@@ -1,5 +1,6 @@
 'use strict';
 
+const { Buffer } = require('node:buffer');
 const { fetch } = require('undici');
 
 const MaxBitratePerTier = {
@@ -10,7 +11,7 @@ const MaxBitratePerTier = {
 };
 
 /**
- * @param {string} url
+ * @param {string} url URL
  * @returns {Promise<Buffer>}
  */
 async function fetchBuffer(url) {
@@ -20,7 +21,7 @@ async function fetchBuffer(url) {
 
 /**
  * Gets the permissions for a channel
- * @param {import('../../structures/GuildChannel')} channel
+ * @param {GuildChannel} channel The channel
  * @returns {Object[]}
  */
 function fetchChannelPermissions(channel) {
@@ -44,7 +45,7 @@ function fetchChannelPermissions(channel) {
 
 /**
  * Fetches voice channel data for backup
- * @param {import('../../structures/GuildChannel')} channel
+ * @param {GuildChannel} channel The channel
  * @returns {Promise<Object>}
  */
 async function fetchVoiceChannelData(channel) {
@@ -60,8 +61,8 @@ async function fetchVoiceChannelData(channel) {
 
 /**
  * Fetches messages from a channel
- * @param {import('../../structures/interfaces/TextBasedChannel')} channel
- * @param {Object} options
+ * @param {TextBasedChannel} channel The channel
+ * @param {Object} options Options
  * @returns {Promise<Object[]>}
  */
 async function fetchChannelMessages(channel, options) {
@@ -121,8 +122,8 @@ async function fetchChannelMessages(channel, options) {
 
 /**
  * Fetches text channel data for backup
- * @param {import('../../structures/GuildChannel')} channel
- * @param {Object} options
+ * @param {GuildChannel} channel The channel
+ * @param {Object} options Options
  * @returns {Promise<Object>}
  */
 async function fetchTextChannelData(channel, options) {
@@ -177,9 +178,9 @@ async function fetchTextChannelData(channel, options) {
 
 /**
  * Creates a category for the guild
- * @param {Object} categoryData
- * @param {import('../../structures/Guild').Guild} guild
- * @returns {Promise<import('../../structures/GuildChannel')>}
+ * @param {Object} categoryData Saved data of the category
+ * @param {Guild} guild The guild
+ * @returns {Promise<GuildChannel>}
  */
 async function loadCategory(categoryData, guild) {
   const category = await guild.channels.create(categoryData.name, { type: 'GUILD_CATEGORY' });
@@ -202,26 +203,26 @@ async function loadCategory(categoryData, guild) {
 
 /**
  * Create a channel and returns it
- * @param {Object} channelData
- * @param {import('../../structures/Guild').Guild} guild
- * @param {import('../../structures/GuildChannel')|null} category
- * @param {Object} options
- * @returns {Promise<import('../../structures/GuildChannel')|undefined>}
+ * @param {Object} channelData Saved data of the channel
+ * @param {Guild} guild The guild
+ * @param {GuildChannel|null} category Parent category
+ * @param {Object} options Options
+ * @returns {Promise<GuildChannel|undefined>}
  */
 async function loadChannel(channelData, guild, category, options = {}) {
   const deferCommunityLink = Boolean(options.deferCommunityLink);
   const loadMessages = async (channel, messages, previousWebhook) => {
     const webhook =
       previousWebhook ||
-      (await channel.createWebhook('MessagesBackup', {
-        avatar: channel.client.user.displayAvatarURL(),
-      }).catch(() => null));
+      (await channel
+        .createWebhook('MessagesBackup', {
+          avatar: channel.client.user.displayAvatarURL(),
+        })
+        .catch(() => null));
 
-    if (!webhook) return;
+    if (!webhook) return null;
 
-    messages = messages
-      .filter(m => m.content.length > 0 || m.embeds.length > 0 || m.files.length > 0)
-      .reverse();
+    messages = messages.filter(m => m.content.length > 0 || m.embeds.length > 0 || m.files.length > 0).reverse();
     messages = messages.slice(messages.length - options.maxMessagesPerChannel);
 
     for (const msg of messages) {
@@ -254,8 +255,7 @@ async function loadChannel(channelData, guild, category, options = {}) {
     createOptions.topic = channelData.topic;
     createOptions.nsfw = channelData.nsfw;
     createOptions.rateLimitPerUser = channelData.rateLimitPerUser;
-    createOptions.type =
-      channelData.isNews && guild.features.includes('NEWS') ? 'GUILD_NEWS' : 'GUILD_TEXT';
+    createOptions.type = channelData.isNews && guild.features.includes('NEWS') ? 'GUILD_NEWS' : 'GUILD_TEXT';
   } else if (channelData.type === 'GUILD_VOICE') {
     let bitrate = channelData.bitrate;
     const bitrates = Object.values(MaxBitratePerTier);
@@ -341,7 +341,8 @@ async function loadChannel(channelData, guild, category, options = {}) {
 
 /**
  * Delete all roles, channels, emojis, etc. of a guild
- * @param {import('../../structures/Guild').Guild} guild
+ * @param {Guild} guild The guild
+ * @param {Object} [options={}] Pacing options
  * @returns {Promise<void>}
  */
 async function clearGuild(guild, options = {}) {

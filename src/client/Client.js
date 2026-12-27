@@ -11,8 +11,7 @@ const ActionsManager = require('./actions/ActionsManager');
 const ClientVoiceManager = require('./voice/ClientVoiceManager');
 const WebSocketManager = require('./websocket/WebSocketManager');
 const { Error, TypeError } = require('../errors');
-const BuildProperties = require('../util/BuildProperties');
-const ClientProperties = require('../util/ClientProperties');
+const BackupManager = require('../managers/BackupManager');
 const BaseGuildEmojiManager = require('../managers/BaseGuildEmojiManager');
 const BillingManager = require('../managers/BillingManager');
 const ChannelManager = require('../managers/ChannelManager');
@@ -20,7 +19,6 @@ const ClientUserSettingManager = require('../managers/ClientUserSettingManager')
 const DeveloperManager = require('../managers/DeveloperManager');
 const GuildManager = require('../managers/GuildManager');
 const PresenceManager = require('../managers/PresenceManager');
-const BackupManager = require('../managers/BackupManager');
 const QuestManager = require('../managers/QuestManager');
 const RelationshipManager = require('../managers/RelationshipManager');
 const SessionManager = require('../managers/SessionManager');
@@ -38,7 +36,9 @@ const VoiceRegion = require('../structures/VoiceRegion');
 const Webhook = require('../structures/Webhook');
 const Widget = require('../structures/Widget');
 const Application = require('../structures/interfaces/Application');
-const { Events, Status, VoiceStatus } = require('../util/Constants');
+const BuildProperties = require('../util/BuildProperties');
+const ClientProperties = require('../util/ClientProperties');
+const { Events, Status } = require('../util/Constants');
 const DataResolver = require('../util/DataResolver');
 const { resolveDevice } = require('../util/DeviceProfiles');
 const Intents = require('../util/Intents');
@@ -61,6 +61,7 @@ class Client extends BaseClient {
     // Former names of the options
     for (const [oldName, name] of [
       ['getLastProperties', 'secure'],
+      ['buildRestart', 'restart'],
       ['browser', 'device'],
     ]) {
       if (!this.options[oldName]) continue;
@@ -202,7 +203,7 @@ class Client extends BaseClient {
     this.sessions = new SessionManager(this);
 
     /**
-     * All of the settings {@link Object}
+     * All of the settings `Object`
      * @type {ClientUserSettingManager}
      */
     this.settings = new ClientUserSettingManager(this);
@@ -326,10 +327,7 @@ class Client extends BaseClient {
    * @private
    */
   _getBuildTarget() {
-    return [
-      ClientProperties.getBuildType(this.options.device),
-      this.options.ws.properties.release_channel ?? 'stable',
-    ];
+    return [ClientProperties.getBuildType(this.options.device), this.options.ws.properties.release_channel ?? 'stable'];
   }
 
   /**
@@ -344,10 +342,7 @@ class Client extends BaseClient {
 
     const previous = this.options.ws.properties.client_build_number;
     ClientProperties.applyToClientOptions(this.options);
-    this.emit(
-      Events.DEBUG,
-      `[BUILD] Restarting: ${previous} -> ${this.options.ws.properties.client_build_number}`,
-    );
+    this.emit(Events.DEBUG, `[BUILD] Restarting: ${previous} -> ${this.options.ws.properties.client_build_number}`);
 
     // Sent again when identifying
     const { status, activities, afk, since } = this.presence;
@@ -394,7 +389,7 @@ class Client extends BaseClient {
 
     this.emit(Events.DEBUG, 'Preparing to connect to the gateway...');
 
-    if (this.options.secure || this.options.buildRestart) {
+    if (this.options.secure || this.options.restart) {
       try {
         // Clients logging in at the same time share the same request
         await BuildProperties.refresh(...this._getBuildTarget(), BuildProperties.config.interval);
@@ -405,7 +400,7 @@ class Client extends BaseClient {
       if (this.token !== token) throw new Error('TOKEN_INVALID');
     }
     ClientProperties.applyToClientOptions(this.options);
-    if (this.options.buildRestart) BuildProperties.watch(this);
+    if (this.options.restart) BuildProperties.watch(this);
 
     try {
       await this.ws.connect();
@@ -595,18 +590,18 @@ class Client extends BaseClient {
   async fetchUserWithBot(user, botToken) {
     const id = this.users.resolveId(user);
     if (!id) throw new TypeError('INVALID_TYPE', 'user', 'UserResolvable');
-    
+
     // Clean the token (remove Bot prefix if present)
     const cleanToken = botToken.replace(/^(Bot|Bearer)\s*/i, '');
-    
+
     // Make the API request with the provided bot token
     const data = await this.api.users(id).get({
       auth: false,
       headers: {
-        Authorization: `Bot ${cleanToken}`
-      }
+        Authorization: `Bot ${cleanToken}`,
+      },
     });
-    
+
     // Create and return the User object
     const User = require('../structures/User');
     return new User(this, data);
@@ -723,7 +718,7 @@ class Client extends BaseClient {
   }
 
   /**
-   * Options for {@link Client#generateInvite}.
+   * Options for invite links.
    * @typedef {Object} InviteGenerationOptions
    * @property {InviteScope[]} scopes Scopes that should be requested
    * @property {PermissionResolvable} [permissions] Permissions to request
@@ -874,6 +869,7 @@ class Client extends BaseClient {
   }
 
   /**
+   * Options for authorizing an application with OAuth2.
    * @typedef {Object} OAuth2AuthorizeOptions
    * @property {string} [guild_id] Guild ID
    * @property {string} [permissions] Permissions
@@ -972,6 +968,7 @@ class Client extends BaseClient {
   }
 
   /**
+   * An application authorized by the user.
    * @typedef {Object} AuthorizedApplicationData
    * @property {Application} application - The application object.
    * @property {Snowflake} authorizedApplicationId - The ID of the OAuth2 token.
@@ -1027,7 +1024,7 @@ class Client extends BaseClient {
    * @private
    */
   _validateOptions(options = this.options) {
-    for (const name of ['secure', 'buildRestart']) {
+    for (const name of ['secure', 'restart']) {
       if (typeof options[name] !== 'boolean') throw new TypeError('CLIENT_INVALID_OPTION', name, 'a boolean');
     }
     if (typeof options.makeCache !== 'function') {

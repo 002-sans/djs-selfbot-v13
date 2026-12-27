@@ -4,6 +4,7 @@ const { Events } = require('../../../util/Constants');
 
 module.exports = (client, { d: data }) => {
   /**
+   * Values of a relationship before and after an update.
    * @typedef {Object} RelationshipUpdateObject
    * @property {RelationshipType} type The type of relationship
    * @property {Date} since When the user requested a relationship

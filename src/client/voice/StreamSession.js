@@ -1,14 +1,17 @@
 'use strict';
 
+const { EventEmitter } = require('events');
+const { Buffer } = require('node:buffer');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { EventEmitter } = require('events');
 const StageChannel = require('../../structures/StageChannel');
 
 /**
- * Active screenshare session returned by {@link Client#startStream}.
+ * Screenshare session over UDP.
+ * This class is not exported: use {@link ClientVoiceManager#joinVoice} instead.
  * @extends {EventEmitter}
+ * @private
  */
 class StreamSession extends EventEmitter {
   /**
@@ -56,10 +59,11 @@ class StreamSession extends EventEmitter {
 
   /**
    * Starts playback on the stream connection.
+   * @returns {VideoDispatcher}
    */
   start() {
     if (this.client.user?.voice?.channel instanceof StageChannel) {
-      void this.client.user.voice.setSuppressed(false);
+      this.client.user.voice.setSuppressed(false);
     }
     return this._play();
   }
@@ -188,6 +192,7 @@ class StreamSession extends EventEmitter {
 module.exports = StreamSession;
 
 /**
+ * Options of the internal stream sessions.
  * @typedef {Object} StartStreamOptions
  * @property {Snowflake} guildId Guild id
  * @property {Snowflake} channelId Voice channel id
@@ -207,6 +212,6 @@ module.exports = StreamSession;
  * @property {'auto' | 'amf' | 'nvenc' | 'qsv' | 'software'} [encoder='auto'] Video encoder
  * @property {boolean} [hardwareAcceleratedDecoding=true] Use GPU decoding (-hwaccel auto)
  * @property {string} [nvencPreset='p1'] NVENC preset (p1 = lowest latency)
- * @property {boolean} [preEncode=true] Pré-encode en local avant lecture (fluidité)
- * @property {boolean} [goLive=false] WebRTC Go Live (sinon UDP classique, plus stable)
+ * @property {boolean} [preEncode=true] Encode the video locally before playing it (smoother)
+ * @property {boolean} [goLive=false] Use WebRTC instead of UDP
  */

@@ -2,7 +2,7 @@
 
 const { Events } = require('../../../util/Constants');
 
-/**
+/*
  * Fired when Discord generates or updates an AI conversation summary for a channel.
  * Payload: { guild_id, channel_id, summaries, ... }
  */

@@ -201,7 +201,7 @@ class ClientUserSettingManager extends BaseManager {
         activities.push(custom);
       }
       this.client.emit('debug', '[SETTING > ClientUser] Sync activities & status');
-      // presence.set direct : évite un re-PATCH REST via ClientUser#setPresence
+      // Presence.set direct : évite un re-PATCH REST via ClientUser#setPresence
       this.client.presence.set({ activities, status: this.client.presence.status });
     }
     if ('friend_source_flags' in data) {
@@ -346,7 +346,7 @@ class ClientUserSettingManager extends BaseManager {
   }
   /**
    * Add a guild to the list of restricted guilds.
-   * @param {GuildIDResolve} guildId The guild to add
+   * @param {GuildResolvable} guildId The guild to add
    * @returns {Promise}
    */
   addRestrictedGuild(guildId) {
@@ -359,7 +359,7 @@ class ClientUserSettingManager extends BaseManager {
 
   /**
    * Remove a guild from the list of restricted guilds.
-   * @param {GuildIDResolve} guildId The guild to remove
+   * @param {GuildResolvable} guildId The guild to remove
    * @returns {Promise}
    */
   removeRestrictedGuild(guildId) {

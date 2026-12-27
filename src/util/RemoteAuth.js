@@ -66,6 +66,7 @@ class DiscordAuthWebsocket extends EventEmitter {
   }
 
   /**
+   * URL to open, or to display as a QR code, to log in
    * @type {string}
    */
   get AuthURL() {
@@ -73,6 +74,7 @@ class DiscordAuthWebsocket extends EventEmitter {
   }
 
   /**
+   * Date on which the QR code expires
    * @type {Date}
    */
   get exprire() {
@@ -80,6 +82,7 @@ class DiscordAuthWebsocket extends EventEmitter {
   }
 
   /**
+   * User who scanned the QR code
    * @type {UserRaw}
    */
   get user() {
@@ -258,11 +261,12 @@ class DiscordAuthWebsocket extends EventEmitter {
     this.#userDecryptString = user_data.toString();
 
     /**
+     * User who scanned the QR code.
      * @typedef {Object} UserRaw
-     * @property {Snowflake} id
-     * @property {string} username
-     * @property {number} discriminator
-     * @property {string} avatar
+     * @property {Snowflake} id ID of the user
+     * @property {string} username Username
+     * @property {number} discriminator Discriminator
+     * @property {string} avatar Avatar hash
      */
 
     /**

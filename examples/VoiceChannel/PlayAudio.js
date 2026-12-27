@@ -17,11 +17,14 @@ const client = new Client();
 client.on('ready', async () => {
   console.log(`${client.user.username} is ready!`);
   const channel = client.channels.cache.get('voice_id');
-  const connection = await client.voice.joinChannel(channel, {
-    selfMute: true,
-    selfDeaf: true,
-    selfVideo: false,
+  // The UDP connection, needed to send or receive audio and video, is only opened with a media link
+  const voice = await client.voice.joinVoice(channel, {
+    mute: false,
+    deaf: false,
+    videoLink: 'video.mp4',
+    audio: false,
   });
+  const { connection } = voice;
   const dispatcher = connection.playAudio(
     ytdl('https://www.youtube.com/watch?v=3KadWjpqDXs', {
       quality: 'highestaudio',
@@ -42,7 +45,7 @@ client.on('ready', async () => {
   dispatcher.on('error', console.error);
 
   setTimeout(() => {
-    connection.disconnect();
+    voice.disconnect();
   }, 30_000);
 });
 

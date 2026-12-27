@@ -212,6 +212,7 @@ class GuildScheduledEvent extends Base {
      * @property {?number} count The total amount of times the event is allowed to recur before stopping
      */
     /**
+     * A weekday within a specific week of the month.
      * @typedef {Object} GuildScheduledEventRecurrenceRuleNWeekday
      * @property {number} n The week to recur on
      * @property {GuildScheduledEventRecurrenceRuleWeekday} day The day within the week to recur on

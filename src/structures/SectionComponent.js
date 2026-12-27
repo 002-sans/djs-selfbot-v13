@@ -3,6 +3,10 @@
 const BaseMessageComponent = require('./BaseMessageComponent');
 const { MessageComponentTypes } = require('../util/Constants');
 
+/**
+ * Displays texts next to a thumbnail or a button.
+ * @extends {BaseMessageComponent}
+ */
 class SectionComponent extends BaseMessageComponent {
   /**
    * @property {TextDisplayComponent[]} [components] One to three text components
@@ -35,6 +39,7 @@ class SectionComponent extends BaseMessageComponent {
   }
 
   /**
+   * Returns the API-compatible JSON for this component
    * @returns {APISectionComponent}
    */
   toJSON() {

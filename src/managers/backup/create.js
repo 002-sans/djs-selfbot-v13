@@ -1,16 +1,11 @@
 'use strict';
 
-const {
-  fetchChannelPermissions,
-  fetchTextChannelData,
-  fetchVoiceChannelData,
-  fetchBuffer,
-} = require('./util');
 const { resolveBackupPacing, runInBackupBatches } = require('./pacing');
+const { fetchChannelPermissions, fetchTextChannelData, fetchVoiceChannelData, fetchBuffer } = require('./util');
 
 /**
  * Returns banned members of the guild
- * @param {import('../../structures/Guild').Guild} guild
+ * @param {Guild} guild The guild
  * @returns {Promise<Object[]>}
  */
 async function getBans(guild) {
@@ -29,7 +24,7 @@ async function getBans(guild) {
 
 /**
  * Returns members of the guild
- * @param {import('../../structures/Guild').Guild} guild
+ * @param {Guild} guild The guild
  * @returns {Promise<Object[]>}
  */
 async function getMembers(guild) {
@@ -52,7 +47,7 @@ async function getMembers(guild) {
 
 /**
  * Returns roles of the guild
- * @param {import('../../structures/Guild').Guild} guild
+ * @param {Guild} guild The guild
  * @returns {Promise<Object[]>}
  */
 async function getRoles(guild) {
@@ -79,8 +74,8 @@ async function getRoles(guild) {
 
 /**
  * Returns emojis of the guild
- * @param {import('../../structures/Guild').Guild} guild
- * @param {Object} options
+ * @param {Guild} guild The guild
+ * @param {Object} options Options
  * @returns {Promise<Object[]>}
  */
 async function getEmojis(guild, options) {
@@ -103,8 +98,8 @@ async function getEmojis(guild, options) {
 
 /**
  * Fetch channel data based on type
- * @param {import('../../structures/GuildChannel')} channel
- * @param {Object} options
+ * @param {GuildChannel} channel The channel
+ * @param {Object} options Options
  * @returns {Promise<Object>}
  */
 async function fetchAnyChannelData(channel, options) {
@@ -117,8 +112,8 @@ async function fetchAnyChannelData(channel, options) {
 
 /**
  * Returns channels of the guild
- * @param {import('../../structures/Guild').Guild} guild
- * @param {Object} options
+ * @param {Guild} guild The guild
+ * @param {Object} options Options
  * @returns {Promise<Object>}
  */
 async function getChannels(guild, options) {
@@ -129,9 +124,7 @@ async function getChannels(guild, options) {
   await guild.channels.fetch().catch(() => null);
   const allChannels = guild.channels.cache;
 
-  const categories = allChannels
-    .filter(ch => ch.type === 'GUILD_CATEGORY')
-    .sort((a, b) => a.position - b.position);
+  const categories = allChannels.filter(ch => ch.type === 'GUILD_CATEGORY').sort((a, b) => a.position - b.position);
 
   const categoriesResult = categories.map(category => ({
     name: category.name,
@@ -143,24 +136,16 @@ async function getChannels(guild, options) {
   }));
 
   const othersChannels = allChannels
-    .filter(
-      ch =>
-        ch.parentId == null &&
-        ch.type !== 'GUILD_CATEGORY' &&
-        !ch.isThread?.() &&
-        ch.type !== 'GUILD_STORE',
-    )
+    .filter(ch => ch.parentId == null && ch.type !== 'GUILD_CATEGORY' && !ch.isThread?.() && ch.type !== 'GUILD_STORE')
     .sort((a, b) => a.position - b.position);
 
   const othersResult = othersChannels.map(() => null);
 
-  /** @type {Array<() => Promise<void>>} */
+  /** @type {Array<Function>} */
   const tasks = [];
 
   categories.forEach((category, categoryIndex) => {
-    const children = allChannels
-      .filter(c => c.parentId === category.id)
-      .sort((a, b) => a.position - b.position);
+    const children = allChannels.filter(c => c.parentId === category.id).sort((a, b) => a.position - b.position);
 
     children.forEach((child, childIndex) => {
       tasks.push(async () => {

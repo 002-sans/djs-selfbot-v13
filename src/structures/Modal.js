@@ -10,6 +10,14 @@ const Util = require('../util/Util');
  */
 class Modal {
   /**
+   * Data of a modal.
+   * @typedef {Object} ModalOptions
+   * @property {string} customId A unique string to be sent in the interaction when submitted
+   * @property {string} title The title to be displayed on this modal
+   * @property {MessageActionRow[]|MessageActionRowOptions[]} components Action rows containing the text inputs
+   */
+
+  /**
    * @param {Object} data Modal to clone or raw data
    * @param {Client} client The client constructing this Modal, if provided
    */

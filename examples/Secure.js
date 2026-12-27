@@ -1,5 +1,5 @@
 // secure: fetch the latest Discord build properties on login().
-// buildRestart: check for a new build every 5 minutes, and reconnect with it (the cache is kept).
+// restart: check for a new build every 5 minutes, and reconnect with it (the cache is kept).
 // The properties are saved in .djs-selfbot-v13.json, in the working directory.
 
 const Discord = require('../src/index');
@@ -7,7 +7,7 @@ const Discord = require('../src/index');
 const client = new Discord.Client({
   device: 'chrome',
   secure: true,
-  buildRestart: true,
+  restart: true,
 });
 
 client.on('ready', async () => {

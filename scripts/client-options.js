@@ -35,11 +35,11 @@ async function main() {
     client.destroy();
   }
 
-  // 3. new Client({ secure, buildRestart })
+  // 3. new Client({ secure, restart })
   // secure       : récupère le dernier build à chaque login()
-  // buildRestart : vérifie toutes les 5 minutes, et se reconnecte (cache conservé) s'il y a un nouveau build
-  const client = new Discord.Client({ device: 'desktop', secure: true, buildRestart: true });
-  console.log('\n3. new Client({ secure: true, buildRestart: true })');
+  // restart      : vérifie toutes les 5 minutes, et se reconnecte (cache conservé) s'il y a un nouveau build
+  const client = new Discord.Client({ device: 'desktop', secure: true, restart: true });
+  console.log('\n3. new Client({ secure: true, restart: true })');
 
   // 4. client.login(token, device) : le second paramètre, facultatif, remplace l'option `device`
   console.log('\n4. client.login(token, device)');

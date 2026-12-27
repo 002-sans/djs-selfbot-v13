@@ -2,7 +2,7 @@
 
 const { Events } = require('../../../util/Constants');
 
-/**
+/*
  * Fired when the client's sessions list changes (login from another device, session expired, etc.).
  * Payload: array of Session objects.
  */

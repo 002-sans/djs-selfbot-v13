@@ -4,6 +4,7 @@ const dgram = require('dgram');
 const { setImmediate } = require('node:timers');
 
 /**
+ * Local addresses of a network interface.
  * @typedef {Object} InterfaceAddresses
  * @property {string} [udp4] - IPv4 address
  * @property {string} [udp6] - IPv6 address

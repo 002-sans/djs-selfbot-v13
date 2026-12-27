@@ -18,11 +18,14 @@ client.on('ready', async () => {
   console.log(`${client.user.username} is ready!`);
 
   const channel = client.channels.cache.get('voice_id');
-  const connection = await client.voice.joinChannel(channel, {
-    selfMute: true,
-    selfDeaf: true,
-    selfVideo: false,
+  // The UDP connection, needed to send or receive audio and video, is only opened with a media link
+  const voice = await client.voice.joinVoice(channel, {
+    mute: true,
+    deaf: false,
+    videoLink: 'video.mp4',
+    audio: false,
   });
+  const { connection } = voice;
 
   const connectionStream = await connection.joinStreamConnection('user_id');
   const video = connectionStream.receiver.createVideoStream('user_id', fs.createWriteStream('video.mkv'));

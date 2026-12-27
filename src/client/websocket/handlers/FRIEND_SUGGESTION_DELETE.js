@@ -2,7 +2,7 @@
 
 const { Events } = require('../../../util/Constants');
 
-/**
+/*
  * Fired when a friend suggestion is dismissed.
  * Payload: { suggested_user_id }
  */

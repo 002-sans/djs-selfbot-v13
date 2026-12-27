@@ -568,6 +568,7 @@ class MessageEmbed {
   }
 
   /**
+   * Data of an embed field.
    * @typedef {Object} EmbedFieldData
    * @property {string} name The name of this field
    * @property {string} value The value of this field

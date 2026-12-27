@@ -2,7 +2,7 @@
 
 const { Events } = require('../../../util/Constants');
 
-/**
+/*
  * Fired when a message is marked as read.
  * Payload: { channel_id, message_id, version, ... }
  */

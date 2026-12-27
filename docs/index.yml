@@ -6,3 +6,6 @@
     - name: Client options
       id: client-options
       path: ../client-options.md
+    - name: Voice
+      id: voice
+      path: ../voice.md

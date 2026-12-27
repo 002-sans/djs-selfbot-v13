@@ -4,10 +4,10 @@ const { setInterval } = require('node:timers');
 const { Collection } = require('@discordjs/collection');
 const Invite = require('./Invite');
 const User = require('./User');
+const { Error, TypeError } = require('../errors');
 const DataResolver = require('../util/DataResolver');
 const PremiumUsageFlags = require('../util/PremiumUsageFlags');
 const PurchasedFlags = require('../util/PurchasedFlags');
-const { Error, TypeError } = require('../errors');
 const Util = require('../util/Util');
 
 /**
@@ -232,9 +232,12 @@ class ClientUser extends User {
         expires_at: custom.expiresAt ?? custom.expires_at ?? null,
       };
 
-      await this.client.api.users('@me').settings.patch({ data: { custom_status: restPayload } }).catch(err => {
-        this.client.emit('warn', `[setPresence] REST custom_status patch failed: ${err?.message ?? err}`);
-      });
+      await this.client.api
+        .users('@me')
+        .settings.patch({ data: { custom_status: restPayload } })
+        .catch(err => {
+          this.client.emit('warn', `[setPresence] REST custom_status patch failed: ${err?.message ?? err}`);
+        });
     }
 
     return presence;
@@ -343,7 +346,7 @@ class ClientUser extends User {
    * @returns {Promise<void>}
    * @example
    * // Set HyperSquad HOUSE_BRAVERY
-   * client.user.setHypeSquad(1); || client.user.setHypeSquad('HOUSE_BRAVERY');
+   * client.user.setHypeSquad(1); // or client.user.setHypeSquad('HOUSE_BRAVERY');
    * // Leave
    * client.user.setHypeSquad(0);
    */
@@ -400,7 +403,7 @@ class ClientUser extends User {
    * @see {@link https://github.com/13-05/hidden-disc-docs#js-snippet-for-creating-friend-invites}
    * @example
    * // Options not working
-   * client.user.createFriendInvite();
+   * client.user.createFriendInvite()
    *   .then(console.log)
    *   .catch(console.error);
    */
@@ -527,8 +530,8 @@ class ClientUser extends User {
         id: Date.now().toString(), // Generate temporary ID
         data: {
           type: type,
-          games: []
-        }
+          games: [],
+        },
       };
       currentWidgets.widgets.push(targetWidget);
     }
@@ -545,7 +548,7 @@ class ClientUser extends User {
 
     // Update widgets via API
     return this.client.api.users['@me'].profile.patch({
-      data: { widgets: currentWidgets.widgets }
+      data: { widgets: currentWidgets.widgets },
     });
   }
 
@@ -581,7 +584,7 @@ class ClientUser extends User {
 
     // Update widgets via API
     return this.client.api.users['@me'].profile.patch({
-      data: { widgets: currentWidgets.widgets }
+      data: { widgets: currentWidgets.widgets },
     });
   }
 
@@ -602,7 +605,7 @@ class ClientUser extends User {
   /**
    * Set display name style with font, effect, and colors
    * @param {string|number} fontName Font name or ID
-   * @param {string|number} effectName Effect name or ID  
+   * @param {string|number} effectName Effect name or ID
    * @param {number|string} color1 Primary color (hex or decimal)
    * @param {number|string} [color2] Secondary color for gradient effects (hex or decimal)
    * @returns {Promise<ClientUser>}
@@ -617,23 +620,23 @@ class ClientUser extends User {
   async setNameStyle(fontName, effectName, color1, color2 = null) {
     // Font name/ID mapping
     const fontMap = {
-      'Sans': 11,
-      'Tempo': 12,
-      'Sakura': 3,
-      'JellyBean': 4,
-      'Modern': 6,
-      'Medieval': 7,
+      Sans: 11,
+      Tempo: 12,
+      Sakura: 3,
+      JellyBean: 4,
+      Modern: 6,
+      Medieval: 7,
       '8Bit': 8,
-      'Vampire': 10
+      Vampire: 10,
     };
 
     // Effect name/ID mapping
     const effectMap = {
-      'Solid': 1,
-      'Gradient': 2,
-      'Neon': 3,
-      'Toon': 4,
-      'Pop': 5
+      Solid: 1,
+      Gradient: 2,
+      Neon: 3,
+      Toon: 4,
+      Pop: 5,
     };
 
     // Resolve font ID
@@ -645,11 +648,13 @@ class ClientUser extends User {
     // Resolve effect ID
     let effectId = typeof effectName === 'string' ? effectMap[effectName] : effectName;
     if (!effectId) {
-      throw new TypeError(`Invalid effect name. Must be one of: ${Object.keys(effectMap).join(', ')} or a valid effect ID`);
+      throw new TypeError(
+        `Invalid effect name. Must be one of: ${Object.keys(effectMap).join(', ')} or a valid effect ID`,
+      );
     }
 
     // Resolve colors
-    const resolveColor = (color) => {
+    const resolveColor = color => {
       if (typeof color === 'string') {
         // Handle hex colors
         if (color.startsWith('#')) {
@@ -672,7 +677,7 @@ class ClientUser extends User {
     const data = {
       display_name_font_id: fontId,
       display_name_effect_id: effectId,
-      display_name_colors: colors
+      display_name_colors: colors,
     };
 
     // Send PATCH request to Discord API
@@ -681,24 +686,18 @@ class ClientUser extends User {
   }
 
   /**
- * Search messages across all DMs/GDMs using the tabs API.
- * Supports pagination via offset.
- * @param {Object} [options] Search options
- * @param {string} [options.sortBy='timestamp'] Sort by ('timestamp' or 'relevance')
- * @param {string} [options.sortOrder='desc'] Sort order ('asc' or 'desc')
- * @param {number} [options.offset=0] Pagination offset
- * @param {number} [options.limit=25] Results per page (max 25)
- * @param {boolean} [options.trackExactTotal=true] Track exact total hits
- * @returns {Promise<{ messages: Message[], total_results: number }>}
- */
+   * Search messages across all DMs/GDMs using the tabs API.
+   * Supports pagination via offset.
+   * @param {Object} [options] Search options
+   * @param {string} [options.sortBy='timestamp'] Sort by ('timestamp' or 'relevance')
+   * @param {string} [options.sortOrder='desc'] Sort order ('asc' or 'desc')
+   * @param {number} [options.offset=0] Pagination offset
+   * @param {number} [options.limit=25] Results per page (max 25)
+   * @param {boolean} [options.trackExactTotal=true] Track exact total hits
+   * @returns {Promise<{ messages: Message[], total_results: number }>}
+   */
   async searchTab(options = {}) {
-    const {
-      sortBy = 'timestamp',
-      sortOrder = 'desc',
-      offset = 0,
-      limit = 25,
-      trackExactTotal = true,
-    } = options;
+    const { sortBy = 'timestamp', sortOrder = 'desc', offset = 0, limit = 25, trackExactTotal = true } = options;
 
     const data = await this.client.api.users['@me'].messages.search.tabs.post({
       data: {
@@ -720,7 +719,7 @@ class ClientUser extends User {
 
   /**
    * Set the TAG of a guild.
-   * @param {GuildIDResolve} guild The guild with the tag
+   * @param {GuildResolvable} guild The guild with the tag
    * @returns {Promise<ClientUser>}
    */
   setClan(guild) {
@@ -739,16 +738,37 @@ class ClientUser extends User {
   }
 
   /**
- * Fetch a user's profile
- * @param {Snowflake} userId The user's ID
- * @param {Object} [options] Options
- * @param {string} [options.type='popout'] Profile type ('popout', 'full')
- * @param {boolean} [options.withMutualGuilds=true] Include mutual guilds
- * @param {boolean} [options.withMutualFriends=true] Include mutual friends
- * @param {boolean} [options.withMutualFriendsCount=false] Include mutual friends count
- * @param {Snowflake} [options.guildId] Guild ID for context
- * @returns {Promise<UserProfile>}
- */
+   * Full profile of a user.
+   * @typedef {Object} UserProfile
+   * @property {User} user The user
+   * @property {?GuildMember} member The member of the guild given in the options
+   * @property {Object} profile Bio, accent color, pronouns, banner, theme colors, profile effect and emoji
+   * @property {?number} premiumType Type of Nitro subscription
+   * @property {?Date} premiumSince Date on which the Nitro subscription started
+   * @property {?Date} premiumGuildSince Date on which the user started boosting the guild
+   * @property {Object[]} badges Badges of the user
+   * @property {Object[]} guildBadges Badges of the user in the guild
+   * @property {Object[]} connectedAccounts Linked accounts
+   * @property {User[]} mutualFriends Mutual friends
+   * @property {number} mutualFriendsCount Number of mutual friends
+   * @property {Object[]} mutualGuilds Mutual guilds
+   * @property {Object[]} widgets Widgets of the profile
+   * @property {?Object} wishlistSettings Wishlist settings
+   * @property {?Object} guildMemberProfile Profile of the member in the guild
+   * @property {?string} legacyUsername Former username, with its discriminator
+   */
+
+  /**
+   * Fetch a user's profile
+   * @param {Snowflake} userId The user's ID
+   * @param {Object} [options] Options
+   * @param {string} [options.type='popout'] Profile type ('popout', 'full')
+   * @param {boolean} [options.withMutualGuilds=true] Include mutual guilds
+   * @param {boolean} [options.withMutualFriends=true] Include mutual friends
+   * @param {boolean} [options.withMutualFriendsCount=false] Include mutual friends count
+   * @param {Snowflake} [options.guildId] Guild ID for context
+   * @returns {Promise<UserProfile>}
+   */
   async fetchProfile(userId, options = {}) {
     const {
       type = 'popout',

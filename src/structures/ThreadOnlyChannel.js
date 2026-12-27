@@ -7,12 +7,14 @@ const { SortOrderTypes } = require('../util/Constants');
 const { transformAPIGuildForumTag, transformAPIGuildDefaultReaction } = require('../util/Util');
 
 /**
+ * Emoji of a forum tag.
  * @typedef {Object} GuildForumTagEmoji
  * @property {?Snowflake} id The id of a guild's custom emoji
  * @property {?string} name The unicode character of the emoji
  */
 
 /**
+ * A tag available in a forum or media channel.
  * @typedef {Object} GuildForumTag
  * @property {Snowflake} id The id of the tag
  * @property {string} name The name of the tag
@@ -22,6 +24,7 @@ const { transformAPIGuildForumTag, transformAPIGuildDefaultReaction } = require(
  */
 
 /**
+ * Data used to create or edit a forum tag.
  * @typedef {Object} GuildForumTagData
  * @property {Snowflake} [id] The id of the tag
  * @property {string} name The name of the tag
@@ -31,6 +34,7 @@ const { transformAPIGuildForumTag, transformAPIGuildDefaultReaction } = require(
  */
 
 /**
+ * Default reaction of the posts of a forum or media channel.
  * @typedef {Object} DefaultReactionEmoji
  * @property {?Snowflake} id The id of a guild's custom emoji
  * @property {?string} name The unicode character of the emoji

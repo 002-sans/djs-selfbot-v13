@@ -300,6 +300,7 @@ class RequestHandler {
         invalidCount % this.manager.client.options.invalidRequestWarningInterval === 0;
       if (emitInvalid) {
         /**
+         * Data of the invalid request warning.
          * @typedef {Object} InvalidRequestWarningData
          * @property {number} count Number of invalid requests that have been made in the window
          * @property {number} remainingTime Time in milliseconds remaining before the count resets

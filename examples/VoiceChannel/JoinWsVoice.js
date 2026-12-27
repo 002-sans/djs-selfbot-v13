@@ -9,14 +9,14 @@ client.on('ready', async () => {
 
   const channel = client.channels.cache.get(process.env.VOICE_CHANNEL_ID ?? 'voice_channel_id');
 
-  const session = await client.voice.joinWsVoice(channel, {
-    selfMute: true,
-    selfDeaf: true,
-    selfVideo: false,
+  const session = await client.voice.joinVoice(channel, {
+    mute: true,
+    deaf: true,
+    video: false,
     stream: true, // Go Live signal (gateway only)
   });
 
-  console.log(`Joined ${channel.name} via WS-only session`);
+  console.log(`Joined ${channel.name}`);
   console.log(`Stream key: ${session.streamKey}`);
 
   // Toggle mute/deaf/video/stream at runtime

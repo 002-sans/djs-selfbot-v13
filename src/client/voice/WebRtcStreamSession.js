@@ -1,17 +1,10 @@
 'use strict';
 
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { EventEmitter } = require('events');
 const { spawn } = require('child_process');
+const { EventEmitter } = require('events');
+const { setTimeout } = require('node:timers');
+const { Streamer, prepareStream, playStream, Encoders } = require('@dank074/discord-video-stream');
 const ffmpeg = require('fluent-ffmpeg');
-const {
-  Streamer,
-  prepareStream,
-  playStream,
-  Encoders,
-} = require('@dank074/discord-video-stream');
 const StreamSession = require('./StreamSession');
 const StageChannel = require('../../structures/StageChannel');
 
@@ -40,9 +33,18 @@ function detectHwEncoder() {
       }
       if (encoders.h264_nvenc) {
         const proc = spawn('ffmpeg', [
-          '-hide_banner', '-loglevel', 'error',
-          '-f', 'lavfi', '-i', 'color=c=black:s=64x64:d=0.04',
-          '-c:v', 'h264_nvenc', '-f', 'null', '-',
+          '-hide_banner',
+          '-loglevel',
+          'error',
+          '-f',
+          'lavfi',
+          '-i',
+          'color=c=black:s=64x64:d=0.04',
+          '-c:v',
+          'h264_nvenc',
+          '-f',
+          'null',
+          '-',
         ]);
         proc.on('close', code => {
           if (code === 0) {
@@ -66,16 +68,17 @@ function detectHwEncoder() {
 }
 
 /**
- * Go Live WebRTC — même approche que discord-livestream-selfbot :
- * Streamer.joinVoice + prepareStream + playStream
+ * Go Live over WebRTC, based on `@dank074/discord-video-stream`.
+ * This class is not exported: use {@link ClientVoiceManager#joinVoice} instead.
  * @extends {EventEmitter}
+ * @private
  */
 class WebRtcStreamSession extends EventEmitter {
   static resolveUrl = StreamSession.resolveUrl;
 
   /**
-   * @param {Client} client
-   * @param {StartStreamOptions} options
+   * @param {Client} client Discord client
+   * @param {StartStreamOptions} options Stream options
    */
   constructor(client, options) {
     super();
@@ -166,12 +169,7 @@ class WebRtcStreamSession extends EventEmitter {
       hardwareAcceleratedDecoding,
       minimizeLatency: true,
       customInputOptions: seekSec > 0 ? [`-ss ${String(seekSec)}`] : [],
-      customFfmpegFlags: [
-        '-g', gop,
-        '-keyint_min', gop,
-        '-sc_threshold', '0',
-        '-threads', '0',
-      ],
+      customFfmpegFlags: ['-g', gop, '-keyint_min', gop, '-sc_threshold', '0', '-threads', '0'],
     };
   }
 
@@ -195,11 +193,7 @@ class WebRtcStreamSession extends EventEmitter {
     await this._disconnectLegacyVoice();
 
     const vc = this.streamer.voiceConnection;
-    if (
-      !vc ||
-      vc.guildId !== guildId ||
-      vc.channelId !== channelId
-    ) {
+    if (!vc || vc.guildId !== guildId || vc.channelId !== channelId) {
       await this.streamer.joinVoice(guildId, channelId);
     }
 
@@ -267,7 +261,7 @@ class WebRtcStreamSession extends EventEmitter {
       this.once('error', reject);
     });
 
-    void this._run(url, this._abort.signal).catch(err => this.emit('error', err));
+    this._run(url, this._abort.signal).catch(err => this.emit('error', err));
     await playing;
   }
 

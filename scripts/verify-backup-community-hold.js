@@ -5,10 +5,7 @@ const C = require('../src/managers/backup/community');
 
 assert.strictEqual(C.TEMP_COMMUNITY_HOLD_CHANNEL, 'terminal');
 assert.strictEqual(C.isCommunityEnabled({ community: { enabled: true } }), true);
-assert.strictEqual(
-  C.isCommunityChannelData({ rulesChannel: true, name: 'règles' }),
-  true,
-);
+assert.strictEqual(C.isCommunityChannelData({ rulesChannel: true, name: 'règles' }), true);
 const names = C.getCommunityReservedNames({
   community: { enabled: true },
   channels: {

@@ -2,11 +2,14 @@
 
 const UnfurledMediaItem = require('./UnfurledMediaItem');
 
+/**
+ * An image or a video of a {@link MediaGalleryComponent}.
+ */
 class MediaGalleryItem {
   /**
    * @property {UnfurledMediaItem} [media] A url or attachment
-   * @property {String} [description] Alt text for the media, max 1024 characters
-   * @property {Boolean} [spoiler] Whether the media should be a spoiler (or blurred out). Defaults to false
+   * @property {string} [description] Alt text for the media, max 1024 characters
+   * @property {boolean} [spoiler] Whether the media should be a spoiler (or blurred out). Defaults to false
    */
 
   /**
@@ -21,18 +24,19 @@ class MediaGalleryItem {
 
     /**
      * Alt text for the media, max 1024 characters
-     * @type {String}
+     * @type {string}
      */
     this.description = data.description ?? null;
 
     /**
      * Whether the media should be a spoiler (or blurred out). Defaults to false
-     * @type {Boolean}
+     * @type {boolean}
      */
     this.spoiler = data.spoiler ?? false;
   }
 
   /**
+   * Returns the API-compatible JSON for this component
    * @returns {APIMediaGalleryItem}
    */
   toJSON() {

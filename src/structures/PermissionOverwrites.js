@@ -107,6 +107,7 @@ class PermissionOverwrites extends Base {
    */
 
   /**
+   * Resolved permissions of an overwrite.
    * @typedef {Object} ResolvedOverwriteOptions
    * @property {Permissions} allow The allowed permissions
    * @property {Permissions} deny The denied permissions

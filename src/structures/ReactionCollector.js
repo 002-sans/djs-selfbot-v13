@@ -5,6 +5,7 @@ const Collector = require('./interfaces/Collector');
 const { Events } = require('../util/Constants');
 
 /**
+ * Options for a {@link ReactionCollector}.
  * @typedef {CollectorOptions} ReactionCollectorOptions
  * @property {number} max The maximum total amount of reactions to collect
  * @property {number} maxEmojis The maximum number of emojis to collect

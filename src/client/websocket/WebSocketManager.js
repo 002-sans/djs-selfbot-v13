@@ -1,15 +1,14 @@
 'use strict';
 
 const EventEmitter = require('node:events');
-const { setImmediate } = require('node:timers');
 const { setTimeout: sleep } = require('node:timers/promises');
 const { Collection } = require('@discordjs/collection');
 const { RPCErrorCodes } = require('discord-api-types/v10');
 const WebSocketShard = require('./WebSocketShard');
 const PacketHandlers = require('./handlers');
 const { Error } = require('../../errors');
-const { Events, ShardEvents, Status, WSCodes, WSEvents } = require('../../util/Constants');
 const ClientProperties = require('../../util/ClientProperties');
+const { Events, ShardEvents, Status, WSCodes, WSEvents } = require('../../util/Constants');
 
 const BeforeReadyWhitelist = [
   WSEvents.READY,
@@ -138,7 +137,7 @@ class WebSocketManager extends EventEmitter {
    * @private
    */
   async connect() {
-    // Ne fetch pas les propriétés ici : uniquement via `getBuildNumber()`, ou `secure` / `buildRestart` au login.
+    // Ne fetch pas les propriétés ici : uniquement via `getBuildNumber()`, ou `secure` / `restart` au login.
     ClientProperties.applyToClientOptions(this.client.options);
 
     let gatewayURL = 'wss://gateway.discord.gg';
@@ -371,7 +370,7 @@ class WebSocketManager extends EventEmitter {
        * Emitted whenever a packet isn't handled.
        * @event Client#unhandledPacket
        * @param {Object} packet The packet (t: EVENT_NAME, d: any)
-       * @param {Number} shard The shard that received the packet (Shard 0)
+       * @param {number} shard The shard that received the packet (Shard 0)
        */
       this.client.emit(Events.UNHANDLED_PACKET, packet, shard);
     }

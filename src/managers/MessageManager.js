@@ -1,5 +1,6 @@
 'use strict';
 
+const process = require('node:process');
 const { Collection } = require('@discordjs/collection');
 const CachedManager = require('./CachedManager');
 const { TypeError } = require('../errors');
@@ -22,6 +23,13 @@ class MessageManager extends CachedManager {
      */
     this.channel = channel;
   }
+
+  /**
+   * Data that can be resolved to a Message object. This can be:
+   * * A Message
+   * * A Snowflake
+   * @typedef {Message|Snowflake} MessageResolvable
+   */
 
   /**
    * Format message edit debug block
@@ -56,7 +64,7 @@ class MessageManager extends CachedManager {
     const messageWebhook = targetMessage ? Boolean(targetMessage.webhookId) : false;
     const messageCached = Boolean(targetMessage);
 
-    const errorMsg = error ? (error.message || String(error)) : 'None';
+    const errorMsg = error ? error.message || String(error) : 'None';
     const timestamp = new Date().toISOString();
 
     return `[MESSAGE EDIT DEBUG]
@@ -179,7 +187,7 @@ Timestamp: ${timestamp}`;
       // 3. Channel permission checks
       if (this.channel.guild) {
         let permissions = this.channel.permissionsFor(this.client.user);
-        // permissionsFor() returns null when the member is not cached, which silently
+        // PermissionsFor() returns null when the member is not cached, which silently
         // disabled every check below. Fetch the member once so the checks are real.
         if (!permissions && botUserId) {
           try {
@@ -236,9 +244,7 @@ Timestamp: ${timestamp}`;
       // 4. Thread state checks (Archived / Locked)
       if (this.channel.isThread?.()) {
         if (this.channel.archived) {
-          const err = new Error(
-            `[MESSAGE_EDIT_FAILED] Cannot edit message in archived thread "${this.channel.id}".`,
-          );
+          const err = new Error(`[MESSAGE_EDIT_FAILED] Cannot edit message in archived thread "${this.channel.id}".`);
           const debugInfo = this._formatMessageEditDebug(message, err);
           this.client.emit('debug', debugInfo);
           if (this.client.options?.debugMessageEdit || process.env.DEBUG_MESSAGE_EDIT) {
@@ -436,6 +442,7 @@ Timestamp: ${timestamp}`;
   }
 
   /**
+   * Options for searching messages.
    * @typedef {object} MessageSearchOptions
    * @property {Array<UserResolvable>} [authors] An array of author to filter by
    * @property {Array<UserResolvable>} [mentions] An array of user (mentioned) to filter by
@@ -455,6 +462,7 @@ Timestamp: ${timestamp}`;
    */
 
   /**
+   * Result of a message search.
    * @typedef {object} MessageSearchResult
    * @property {Collection<Snowflake, Message>} messages A collection of found messages
    * @property {number} total The total number of messages that match the search criteria
@@ -572,9 +580,11 @@ Timestamp: ${timestamp}`;
 
   /**
    * Options used for fetching voters of an answer in a poll.
-   * @typedef {BaseFetchPollAnswerVotersOptions} FetchPollAnswerVotersOptions
-   * @param {Snowflake} messageId The id of the message
-   * @param {number} answerId The id of the answer
+   * @typedef {Object} FetchPollAnswerVotersOptions
+   * @property {Snowflake} messageId The id of the message
+   * @property {number} answerId The id of the answer
+   * @property {Snowflake} [after] The user id to fetch voters after
+   * @property {number} [limit] The maximum number of voters to fetch
    */
 
   /**

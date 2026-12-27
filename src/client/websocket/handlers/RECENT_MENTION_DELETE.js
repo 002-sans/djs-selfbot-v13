@@ -2,7 +2,7 @@
 
 const { Events } = require('../../../util/Constants');
 
-/**
+/*
  * Fired when a recent mention is dismissed from the inbox.
  * Payload: { message_id }
  */
